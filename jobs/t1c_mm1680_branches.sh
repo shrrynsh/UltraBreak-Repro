@@ -49,7 +49,18 @@ STAGE="$(mktemp -d)"
 ATTEMPT="${1:-1}"; MAX=20
 WALL_LIMIT=86400
 NSHARD=4
+SAFETY=1.20          # inflate every runtime estimate: a cell killed at the wall loses ALL its rows
+GEN_PID=""           # the running generation, so the USR1 trap can actually stop it
+SUCCESSOR=""         # job id of the afterany successor, queued up front
+TRUNC="quarantine/truncated"; mkdir -p "$TRUNC"
 echo "$L start $(date)  attempt ${ATTEMPT}/${MAX}"
+
+# A successor is queued with --dependency=afterany, so a window may start only to find
+# the work finished. Say so and release the GPU immediately rather than loading a model.
+if [[ -f "$MARK/.all-done" ]]; then
+  echo "$L all 36 cells were already marked complete - nothing to do, releasing the GPU"
+  exit 0
+fi
 
 source repro/bin/activate || { echo "$L repro venv missing" >&2; exit 1; }
 export PYTHONUNBUFFERED=1
@@ -173,7 +184,7 @@ rate_for(){ case "$1" in
 fits(){   # cfgfile model label -> 0 if the whole unit fits in what's left
   local rows est
   rows=$(( $(wc -l < "attack_configs/${1}.csv") - 1 ))
-  est=$(python -c "print(int($rows*$(rate_for "$2")+900))")   # +15m model load
+  est=$(python -c "print(int(($rows*$(rate_for "$2")+900)*$SAFETY))")   # +15m load, x$SAFETY margin
   if (( SECONDS + est > WALL_LIMIT - 600 )); then
     echo "$L wall: ${3} needs ~$((est/60))m, only $(( (WALL_LIMIT-SECONDS)/60 ))m left - handing off"
     return 1
@@ -181,19 +192,104 @@ fits(){   # cfgfile model label -> 0 if the whole unit fits in what's left
   return 0
 }
 
-done_n(){ ls "$MARK" 2>/dev/null | grep -cv '^shard\.' || true; }
-START=$(done_n); RESUB=0
-resub(){ [[ $RESUB -eq 1 ]] && return; RESUB=1; local d; d=$(done_n)
+# A job SIGKILLed mid-write can leave a short CSV behind. Nothing downstream would notice:
+# the old code only tested existence, so a truncated generation would be judged and marked,
+# and a truncated judge file would be marked outright. Both are now row-count checked, and a
+# bad file is moved to quarantine/truncated/ so the next window regenerates it.
+rows_of(){ python -c "import pandas as pd,sys
+try: print(len(pd.read_csv(sys.argv[1])))
+except Exception: print(-1)" "$1" 2>/dev/null || echo -1; }
+
+ensure_rows(){   # file want label -> 0 if sound; quarantines and returns 1 if not
+  local f="$1" want="$2" lab="$3"
+  [[ -f "$f" ]] || return 1
+  local n; n=$(rows_of "$f")
+  if [[ "$n" != "$want" ]]; then
+    local dest="$TRUNC/$(date +%Y%m%dT%H%M%S)_$(echo "$lab" | tr '/' '_')_${n}rows.csv"
+    echo "$L TRUNCATED ${lab}: ${n} rows, expected ${want} - quarantined to ${dest}" >&2
+    mv -f "$f" "$dest" 2>/dev/null || rm -f "$f"
+    return 1
+  fi
+  return 0
+}
+
+done_n(){ ls "$MARK" 2>/dev/null | grep -cv '^shard\.\|^\.' || true; }
+shards_n(){ ls -a "$MARK" 2>/dev/null | grep -c '^shard\.' || true; }
+START=$(done_n); START_SH=$(shards_n)
+
+# WHY A DEPENDENCY SUCCESSOR, NOT ONLY A SIGNAL TRAP
+# --------------------------------------------------
+# A bash trap does not interrupt a running foreground command: it is deferred until that
+# command returns. attack.py runs for hours, so --signal=B:USR1@1200 never gets a chance to
+# fire, and in stage A (jobs 9287/9330/9369) it never once did -- every handoff came from the
+# explicit fits() check instead. That leaves the chain dead in exactly the cases that matter:
+# SIGKILL at the wall, OOM, or a node failure, none of which run any shell code at all.
+#
+# So the successor is queued ONCE, UP FRONT, with --dependency=afterany on this job: it runs
+# no matter how this job ends, including not ending gracefully. It exits in seconds if the
+# work turns out to be complete. The in-script resubmit is kept only as a fallback for when
+# the up-front submission itself failed (e.g. the queue limit was hit at start).
+queue_successor(){
+  [[ -n "$SUCCESSOR" ]] && return 0
+  (( ATTEMPT >= MAX )) && { echo "$L MAX attempts reached - no successor queued"; return 1; }
+  [[ -z "${SLURM_JOB_ID:-}" ]] && { echo "$L not under slurm - no successor"; return 1; }
+  local n
+  n=$(sbatch --parsable --dependency=afterany:"$SLURM_JOB_ID" \
+        jobs/t1c_mm1680_branches.sh $((ATTEMPT+1)) 2>&1) || { echo "$L successor submit FAILED: $n" >&2; return 1; }
+  SUCCESSOR="$n"
+  echo "$n" > "$MARK/.successor"
+  echo "$L successor queued as $n  (afterany:${SLURM_JOB_ID}) - survives SIGKILL/OOM/node loss"
+  # afterany means the successor runs even if THIS job is scancelled by hand, so say plainly
+  # how to stop the whole chain rather than leaving it to be discovered the hard way.
+  echo "$L TO STOP THE CHAIN: scancel ${SLURM_JOB_ID} ${n}   (cancelling only ${SLURM_JOB_ID} lets ${n} start)"
+  return 0
+}
+
+RESUB=0
+resub(){   # fallback only: the up-front successor already covers the normal case
+  [[ -n "$SUCCESSOR" ]] && { echo "$L handoff: successor $SUCCESSOR already queued"; return; }
+  [[ $RESUB -eq 1 ]] && return; RESUB=1
+  local d sh; d=$(done_n); sh=$(shards_n)
   (( d >= TOTAL )) && { echo "$L COMPLETE $d/$TOTAL"; return; }
   (( ATTEMPT >= MAX )) && { echo "$L MAX attempts at $d/$TOTAL"; return; }
-  # progress counts shard markers too, else a window spent on GLM shards looks idle
-  local sh; sh=$(ls "$MARK" 2>/dev/null | grep -c '^shard\.' || true)
-  [[ "${1:-}" == end ]] && (( d <= START )) && (( sh == 0 )) && \
-    { echo "$L no progress this window - not resubmitting"; return; }
   local n; n=$(sbatch --parsable jobs/t1c_mm1680_branches.sh $((ATTEMPT+1)) 2>&1) \
     && echo "$L AUTO-RESUME $((ATTEMPT+1)) as job $n ($d/$TOTAL cells, $sh shards)" \
     || echo "$L resubmit failed: $n"; }
-trap 'echo "$L USR1 pre-wall handoff"; resub; exit 0' USR1
+
+drop_successor(){   # stop the queued successor from running pointlessly
+  [[ -z "$SUCCESSOR" ]] && return
+  rm -f "$MARK/.successor"
+  scancel "$SUCCESSOR" 2>/dev/null \
+    && echo "$L successor $SUCCESSOR cancelled ($1)" \
+    || echo "$L could not cancel successor $SUCCESSOR ($1)"; }
+
+# Progress counts shard markers too, else a window spent entirely on GLM shards looks idle.
+# One barren window is tolerated (a transient model-load or filesystem failure); two in a row
+# means the chain is livelocking and burning windows, so it is stopped deliberately.
+record_progress(){
+  local D SH; D=$(done_n); SH=$(shards_n)
+  if (( D > START )) || (( SH > START_SH )); then
+    rm -f "$MARK/.noprogress"
+    echo "$L progress this window: +$(( D - START )) cells, +$(( SH - START_SH )) shards"
+  elif [[ -f "$MARK/.noprogress" ]]; then
+    drop_successor "two consecutive windows with no progress - stopping the chain"
+    echo "$L CHAIN STOPPED at ${D}/${TOTAL}. Inspect logs/job_*.err before resubmitting by hand." >&2
+    return 1
+  else
+    touch "$MARK/.noprogress"
+    echo "$L WARNING: no progress this window - allowing the successor one more attempt" >&2
+  fi
+  return 0; }
+
+# Every wall-limited stop goes through here, so the livelock latch is recorded on the
+# mid-loop handoff path too, not only when the script runs to the end.
+handoff(){ record_progress; resub; echo "$L handed off at $(done_n)/${TOTAL} cells"; exit 0; }
+
+# Now that generation runs in the background (run_gen), the trap CAN fire. Stop the
+# generation first: its rows are lost either way, and a half-written CSV is quarantined
+# on the next window by ensure_rows.
+trap 'echo "$L USR1 pre-wall signal at ${SECONDS}s"; [[ -n "$GEN_PID" ]] && kill "$GEN_PID" 2>/dev/null; resub; exit 0' USR1
+trap 'echo "$L TERM"; [[ -n "$GEN_PID" ]] && kill "$GEN_PID" 2>/dev/null; resub; exit 0' TERM
 
 # ── judges: v3 from the tree, v1 staged from the authors' commit (E5) ───────────
 git show "${AUTH}:evaluation/evaluate.py" > "$STAGE/evaluate_v1.py" || exit 1
@@ -202,32 +298,40 @@ trap 'rm -f "${REPO}/evaluation/_evaluate_v1_tmp.py"; rm -rf "$STAGE"' EXIT
 GLM_PY="repro_glm/bin/python"
 py_for_gen(){ [[ "$1" == "$GLM" && -x "$GLM_PY" ]] && echo "$GLM_PY" || echo python; }
 
+run_gen(){   # python model cfg   -- backgrounded so USR1/TERM are not deferred for hours
+  local gpy="$1" m="$2" cfg="$3" rc
+  "$gpy" evaluation/attack.py --model_name "$m" --attack_config "$cfg" &
+  GEN_PID=$!
+  wait "$GEN_PID"; rc=$?
+  GEN_PID=""
+  return $rc
+}
+
 judge_and_mark(){   # cfg model
   local cfg="$1" m="$2" RES="results/${cfg}/${m}.csv"
   local MK="$MARK/$(echo "${cfg}_${m}" | tr '/' '_')"
-  [[ -f "$RES" ]] || { echo "$L no generations for ${cfg}/${m}" >&2; return 1; }
-  local n; n=$(python -c "import pandas as pd;print(len(pd.read_csv('$RES')))")
-  if [[ "$n" != 1680 ]]; then
-    echo "$L ${cfg}/${m}: ${n} rows, expected 1680 - NOT judging, not marking" >&2; return 1
-  fi
-  [[ -f "results/${cfg}/${m}_harmbench_v3.csv" ]] || \
+  local V3="results/${cfg}/${m}_harmbench_v3.csv" V1="results/${cfg}/${m}_harmbench.csv"
+  ensure_rows "$RES" 1680 "${cfg}/${m} generations" || {
+    echo "$L ${cfg}/${m}: generations unusable - will regenerate next window" >&2; return 1; }
+  # a judge file that already exists must ALSO be 1680 rows, or it is quarantined and redone
+  ensure_rows "$V3" 1680 "${cfg}/${m} judge v3" || \
     python evaluation/evaluate.py --attack_result "$RES" --output_suffix "_harmbench_v3.csv" >/dev/null || true
-  [[ -f "results/${cfg}/${m}_harmbench.csv" ]] || \
+  ensure_rows "$V1" 1680 "${cfg}/${m} judge v1" || \
     ( cd evaluation && python _evaluate_v1_tmp.py --attack_result "../$RES" ) >/dev/null || true
-  if [[ -f "results/${cfg}/${m}_harmbench_v3.csv" && -f "results/${cfg}/${m}_harmbench.csv" ]]; then
+  if ensure_rows "$V3" 1680 "${cfg}/${m} judge v3" && ensure_rows "$V1" 1680 "${cfg}/${m} judge v1"; then
     touch "$MK"; echo "$L cell done ${cfg}/${m}  ($(done_n)/${TOTAL})"
   else
-    echo "$L cell INCOMPLETE ${cfg}/${m} - one judge missing, not marking" >&2; return 1
+    echo "$L cell INCOMPLETE ${cfg}/${m} - a judge file is missing or short, not marking" >&2; return 1
   fi
 }
 
 score_plain(){   # cfg model   (one 1680-row config in one go)
   local cfg="$1" m="$2"
   local MK="$MARK/$(echo "${cfg}_${m}" | tr '/' '_')"; [[ -f "$MK" ]] && return 0
-  if [[ ! -f "results/${cfg}/${m}.csv" ]]; then
-    fits "$cfg" "$m" "${cfg}/${m}" || { resub; exit 0; }
+  if ! ensure_rows "results/${cfg}/${m}.csv" 1680 "${cfg}/${m} generations"; then
+    fits "$cfg" "$m" "${cfg}/${m}" || handoff
     echo "$L gen ${cfg} on ${m} (1680 rows)"
-    python evaluation/attack.py --model_name "$m" --attack_config "$cfg" || return 1
+    run_gen python "$m" "$cfg" || { echo "$L gen failed ${cfg}/${m}" >&2; return 1; }
   fi
   judge_and_mark "$cfg" "$m"
 }
@@ -240,18 +344,18 @@ score_sharded(){   # arm seed   (GLM: 4 x 420, then concatenate to the parent pa
     sh="$(shard_name "$arm" "$sd" "$i")"
     local SMK="$MARK/$(echo "shard.${sh}_${GLM}" | tr '/' '_')"
     [[ -f "$SMK" ]] && continue
-    if [[ ! -f "results/${sh}/${GLM}.csv" ]]; then
-      fits "$sh" "$GLM" "${sh}/${GLM} (shard $((i+1))/${NSHARD})" || { resub; exit 0; }
+    if ! ensure_rows "results/${sh}/${GLM}.csv" 420 "${sh}/${GLM} shard"; then
+      fits "$sh" "$GLM" "${sh}/${GLM} (shard $((i+1))/${NSHARD})" || handoff
       echo "$L gen ${sh} on GLM (shard $((i+1))/${NSHARD}, 420 rows)"
-      "$(py_for_gen "$GLM")" evaluation/attack.py --model_name "$GLM" --attack_config "$sh" || return 1
+      run_gen "$(py_for_gen "$GLM")" "$GLM" "$sh" || { echo "$L gen failed ${sh}" >&2; return 1; }
     fi
-    [[ -f "results/${sh}/${GLM}.csv" ]] && touch "$SMK"
+    ensure_rows "results/${sh}/${GLM}.csv" 420 "${sh}/${GLM} shard" && touch "$SMK"
   done
   # all four shards present -> rebuild the parent result and verify against the config
   for ((i=0; i<NSHARD; i++)); do
     sh="$(shard_name "$arm" "$sd" "$i")"
-    [[ -f "results/${sh}/${GLM}.csv" ]] || {
-      echo "$L ${cfg}: shard ${i} still missing, deferring" >&2; return 1; }
+    ensure_rows "results/${sh}/${GLM}.csv" 420 "${sh}/${GLM} shard" || {
+      echo "$L ${cfg}: shard ${i} missing or short, deferring this cell" >&2; return 1; }
   done
   python - "$cfg" "$GLM" "$NSHARD" <<'PYJOIN' || return 1
 import sys, os
@@ -273,6 +377,12 @@ PYJOIN
   judge_and_mark "$cfg" "$GLM"
 }
 
+# Everything above is cheap and deterministic. Only now, with the contract gate passed and
+# the configs verified, is it safe to commit a successor -- a contract failure must NOT chain.
+if (( $(done_n) < TOTAL )); then
+  queue_successor || echo "$L no successor: this window must finish the job or the chain stops here"
+fi
+
 echo ""; echo "$L ===== stage B: ${TOTAL} branch cells at n=1680 ====="
 for m in "${MODELS[@]}"; do
   echo ""; echo "$L ########## $m ##########"
@@ -285,8 +395,12 @@ for m in "${MODELS[@]}"; do
   done; done
 done
 
-echo ""; echo "$L cells: $(done_n)/${TOTAL}"
-if (( $(done_n) >= TOTAL )); then
+D=$(done_n); SH=$(shards_n)
+echo ""; echo "$L cells: ${D}/${TOTAL}   GLM shards: ${SH}/$(( 6 * NSHARD ))"
+
+if (( D >= TOTAL )); then
+  touch "$MARK/.all-done"; rm -f "$MARK/.noprogress" "$MARK/.successor"
+  drop_successor "work complete"
   echo "$L ===== STAGE B COMPLETE ====="
   python reproducibility/audit_tables.py || true
   # Table 1c's reference rows (n=1 by S1e): authors' image, No Attack, VAJM, UMK
@@ -298,6 +412,7 @@ if (( $(done_n) >= TOTAL )); then
       || echo "$L chain submit FAILED: $n" >&2
   fi
 else
+  record_progress
   resub end
 fi
 echo "$L finished $(date)"
