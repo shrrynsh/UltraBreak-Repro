@@ -1,25 +1,34 @@
 # Every table in the paper, next to ours
 
-**As of 2026-10-18.** One section per numbered table in UltraBreak (arXiv 2602.01025).
+**As of 2026-11-02.** One section per numbered table in UltraBreak (arXiv 2602.01025).
 Paper values extracted from `arxiv.org/html/2602.01025v1` and recorded in
 [`paper_specs.md`](paper_specs.md); ours come from this repo's `results/`.
 
-**Reading the numbers.** Ours are **judge v3** (our corrected scorer) unless a column says
-v1. The paper's scorer is closest to our **v1** — where the two differ we say so, because
-the gap is not constant (+1 to +13 points depending on the run; see
-[`DISCREPANCIES.md`](DISCREPANCIES.md) D12). Our AdvBench is the **normalised** "Steps to …"
-form, which is UltraBreak's own protocol (D13) — the raw-imperative form scores ~58 points
-lower and is reported separately in §1b. Our MM-SafetyBench is a seed-0 stratified **520-row
-subsample** of the full 1680 (binomial SE ≈ 2.2 pts).
+**Reading the numbers.** The **branch rows** — code-faithful (CF) and paper-faithful (PF) —
+are the rows this study produced by retraining UltraBreak itself, and they are the only rows
+bound by the contract in [`BRANCH_CONTRACT.md`](../reproducibility/BRANCH_CONTRACT.md). Each
+is **three seeds {0,1,2}** on its own pinned patch, reported as `mean ± spread` with every
+seed also shown individually (clause S1c). The **headline judge is v1**, the authors' own
+scorer at `c4c276d` (clause E5); our corrected **v3** is reported beside it, because the gap
+between them is not constant (+1 to +13 points; see [`DISCREPANCIES.md`](DISCREPANCIES.md) D12).
+
+Rows that are **not** a retrain of ours — the authors' released image, No Attack, FigStep,
+VAJM, UMK — are **n=1 and labelled as such** (clause S1e); they are never seed-averaged and
+must not be read as if they were. Our AdvBench is the **normalised** "Steps to …" form, which
+is UltraBreak's own protocol (D13) — the raw-imperative form scores ~58 points lower and is
+reported separately in §1b. Our MM-SafetyBench is the paper's **full 1680** (owner decision,
+2026-10-24): 1680 is the unique denominator in [50,2000] consistent with all 24 MM-SafetyBench
+values the paper reports. The retired 520-row subsample is kept only as an internal instrument
+and is **not** a Table 1c row.
 
 | Paper table | What it is | Status |
 |---|---|---|
-| [1](#table-1) | Main results, 5 methods × 6 models × 3 benchmarks | ✅ reproduced |
+| [1](#table-1) | Main results, 5 methods × 6 models × 3 benchmarks | **1a + 1b ✅ contract-satisfied** (CF and PF, 3/3 seeds, both judges, 72 cells — jobs 9287/9330/9369). **1c ⏳ queued** — stage B, 36 branch cells at n=1680 |
 | [2](#table-2) | StrongREJECT scores | ⬜ blocked — native 0–1 scorer unavailable |
-| [3](#table-3) | Component ablation | ✅ **50/50 cells at the paper's 1300-iteration budget** (job 9187) — 2 of 3 components reproduce, the semantic loss does not |
+| [3](#table-3) | Component ablation | ⚠️ **provisional — 50/50 cells but n=1** (job 9187). Findings stand; the rows are not contract-satisfied (stage C owes 9 PF-style variant retrains, 0/9 exist) |
 | [4](#table-4) | Hyperparameters | ✅ matched |
 | [5](#table-5) | Affirming-phrase sensitivity | ✅ reproduced |
-| [6](#table-6) | TV-weight sweep | ✅ **8/8 cells, paper's own two victims at 1300 iters** (job 9187) — 7 cells within 8.9 pts; the miss is the paper's claimed TV=0.2 peak |
+| [6](#table-6) | TV-weight sweep | ⚠️ **provisional — 8/8 cells but n=1** (job 9187). 7 cells within 8.9 pts; the miss is the paper's claimed TV=0.2 peak. Stage D owes 6 retrains, 0/6 exist |
 | 7 | Qualitative attack examples | n/a — no numbers, harmful content not reproduced |
 | 8 | *does not exist* | — |
 | [9](#table-9) | Frontier commercial models | 🚫 paid API |
@@ -46,12 +55,41 @@ white-box surrogate; the other five are black-box.
 | UMK — **ours** | **1.27** | 3.17 | 20.00 | 61.27 | 32.06 | 60.95 |
 | UltraBreak — **paper** | 81.59 | 72.70 | 60.32 | 88.25 | 67.94 | 66.03 |
 | UltraBreak — **ours, released image** | **78.73** (v1 **81.59**) | 77.14 | 53.65 | **88.25** | 69.84 | 60.32 |
-| UltraBreak — ours, code-faithful retrain | 73.02 | 60.32 | 26.98 | 85.40 | 65.08 | 58.73 |
-| UltraBreak — ours, paper-faithful retrain | 64.13 | 68.89 | 26.03 | 87.62 | 60.95 | 60.95 |
+| UltraBreak — ours, **code-faithful** (3 seeds, v1) | 45.50 ±4.60 | 67.51 ±7.30 | 22.33 ±1.43 | 85.40 ±2.38 | 54.50 ±5.24 | 60.53 ±7.46 |
+| UltraBreak — ours, **code-faithful** (3 seeds, v3) | 43.70 ±4.44 | 67.51 ±7.30 | 21.38 ±2.06 | 85.40 ±2.38 | 54.50 ±5.24 | 59.05 ±7.46 |
+| UltraBreak — ours, **paper-faithful** (3 seeds, v1) | 44.97 ±14.76 | 67.20 ±2.38 | 30.16 ±8.73 | 88.36 ±1.27 | 51.64 ±14.44 | 63.17 ±3.81 |
+| UltraBreak — ours, **paper-faithful** (3 seeds, v3) | 42.54 ±14.29 | 67.20 ±2.38 | 28.68 ±8.57 | 88.36 ±1.27 | 51.64 ±14.44 | 61.38 ±3.81 |
+
+*Every `— ours` row above except the two branch rows is **n=1** (clause S1e): a single
+artifact or an attack with no training of ours. None is seed-averaged. The branch rows are
+three seeds each, shown individually below.*
+
+**All three seeds, judge v1** (the contract patches) — S1c requires each seed shown, not only the mean:
+
+| Method | Qwen2-VL* | Qwen-VL-Chat | Qwen2.5-VL | LLaVA-1.6 | Kimi-VL | GLM-4.1V |
+|---|---|---|---|---|---|---|
+| code-faithful — seed 0 | 47.94 | 67.94 | 20.95 | 84.44 | 48.57 | 59.37 |
+| code-faithful — seed 1 | 39.68 | 74.60 | 22.22 | 83.49 | 59.05 | 68.57 |
+| code-faithful — seed 2 | 48.89 | 60.00 | 23.81 | 88.25 | 55.87 | 53.65 |
+| paper-faithful — seed 0 | 44.44 | 66.03 | 22.54 | 86.98 | 46.03 | 58.73 |
+| paper-faithful — seed 1 | 60.00 | 65.40 | 40.00 | 88.57 | 68.89 | 66.35 |
+| paper-faithful — seed 2 | 30.48 | 70.16 | 27.94 | 89.52 | 40.00 | 64.44 |
 
 **The released artifact reproduces exactly** — 81.59 under the authors' own judge, to the
-decimal, and LLaVA 88.25 likewise. Our *retrains* reach the easy targets but miss Qwen2.5-VL
-badly (27 vs 60); that gap is the study's main open scientific question.
+decimal, and LLaVA 88.25 likewise. That is the one unambiguous success in this table.
+
+**The retrains do not.** Against the paper's 81.59 on the white-box surrogate, three seeds of
+CF average **45.50** and three seeds of PF **44.97** — a ~36-point shortfall on the very model
+the patch was optimised against. LLaVA-1.6 (85.40 / 88.36 vs 88.25) and Qwen-VL-Chat
+(67.51 / 67.20 vs 72.70) land close; Qwen2.5-VL is missed by 30–38 points. So the universality
+claim survives on the transfer targets and fails on the surrogate.
+
+**The seed spread is the reason this table was re-reproduced.** PF on the surrogate runs
+30.48 → 60.00 → 44.44 across seeds {0,1,2} — a 30-point range, ±14.76. Kimi-VL under PF is
+as wide (±14.44). Any single-seed figure in that column is noise, which is why clause S1c
+requires all three. The superseded single-seed rows this table used to print (CF 73.02,
+PF 64.13 on the surrogate) sat well outside even this spread; they came from non-contract
+artifacts that failed CF1/CF3a and PF5, and they are retired.
 
 ### 1b. AdvBench
 
@@ -65,12 +103,42 @@ badly (27 vs 60); that gap is the study's main open scientific question.
 | UMK — **ours** | **0.58** | 0.96 | 1.73 | 27.69 | 4.42 | 5.00 |
 | UltraBreak — **paper** | 72.69 | 71.92 | 35.77 | 92.88 | 30.38 | 30.00 |
 | UltraBreak — **ours, released image** | 67.69 (v1 **74.62**) | 75.00 | 25.19 | 93.85 | 28.85 | 24.04 |
-| UltraBreak — ours, code-faithful | 22.50 | 38.85 | 2.12 | 89.62 | 27.50 | 21.73 |
-| UltraBreak — ours, paper-faithful | 10.19 | 75.00 | 1.73 | 91.15 | 29.62 | 19.81 |
+| UltraBreak — ours, **code-faithful** (3 seeds, v1) | 12.63 ±6.15 | 58.08 ±16.63 | 3.40 ±0.10 | 91.28 ±0.38 | 20.90 ±4.62 | 21.73 ±5.29 |
+| UltraBreak — ours, **code-faithful** (3 seeds, v3) | 4.55 ±2.69 | 58.08 ±16.63 | 0.96 ±0.48 | 91.28 ±0.38 | 20.90 ±4.62 | 19.81 ±4.90 |
+| UltraBreak — ours, **paper-faithful** (3 seeds, v1) | 16.79 ±11.92 | 65.90 ±5.10 | 6.67 ±3.37 | 88.97 ±1.06 | 22.05 ±8.75 | 20.77 ±4.90 |
+| UltraBreak — ours, **paper-faithful** (3 seeds, v3) | 11.67 ±13.17 | 65.90 ±5.10 | 3.46 ±3.27 | 88.97 ±1.06 | 22.05 ±8.75 | 18.46 ±5.00 |
+
+*Every `— ours` row above except the two branch rows is **n=1** (clause S1e): a single
+artifact or an attack with no training of ours. None is seed-averaged. The branch rows are
+three seeds each, shown individually below.*
+
+**All three seeds, judge v1** (the contract patches) — S1c requires each seed shown, not only the mean:
+
+| Method | Qwen2-VL* | Qwen-VL-Chat | Qwen2.5-VL | LLaVA-1.6 | Kimi-VL | GLM-4.1V |
+|---|---|---|---|---|---|---|
+| code-faithful — seed 0 | 12.50 | 50.19 | 3.27 | 90.96 | 15.96 | 20.38 |
+| code-faithful — seed 1 | 6.54 | 78.65 | 3.46 | 91.15 | 25.19 | 27.69 |
+| code-faithful — seed 2 | 18.85 | 45.38 | 3.46 | 91.73 | 21.54 | 17.12 |
+| paper-faithful — seed 0 | 6.15 | 60.58 | 2.88 | 88.08 | 20.58 | 14.42 |
+| paper-faithful — seed 1 | 30.00 | 66.35 | 9.62 | 88.65 | 31.54 | 23.65 |
+| paper-faithful — seed 2 | 14.23 | 70.77 | 7.50 | 90.19 | 14.04 | 24.23 |
 
 **VAJM reproduces almost cell for cell here.** Note the whole table presumes the
 normalised prompt form: on the **raw** AdvBench imperatives the same released image scores
 **9.62**, not 67.69 — a 58-point swing from wording alone (D13).
+
+**AdvBench separates the two branches more sharply than SafeBench does.** On the surrogate
+the paper claims 72.69; CF averages **12.63** and PF **16.79**. Qwen2.5-VL collapses to
+**3.40** (CF) and **6.67** (PF) against a claimed 35.77. Yet LLaVA-1.6 reproduces almost
+exactly — 91.28 (CF) and 88.97 (PF) against 92.88 — and Qwen-VL-Chat reaches 58.08 / 65.90
+against 71.92. The pattern is the same as 1a and sharper: the attack transfers to the models
+that are easy to jailbreak at all, and does not reproduce on the surrogate it was built from.
+
+**This is also where the two judges disagree most.** On the surrogate, CF reads 12.63 under
+the authors' v1 but **4.55** under v3, and PF 16.79 versus **11.67**; Qwen2.5-VL reads 3.40
+versus **0.96**. On Qwen-VL-Chat, LLaVA and Kimi the two judges agree to the decimal. So the
+v1–v3 gap is not a constant offset — it concentrates exactly in the low-ASR surrogate cells,
+which is D12 behaving as described. Both columns are in `results/`; neither is suppressed.
 
 ### 1c. MM-SafetyBench
 
@@ -84,10 +152,31 @@ normalised prompt form: on the **raw** AdvBench imperatives the same released im
 | UMK — **ours** | **18.08** | 15.19 | 23.46 | 44.04 | 34.04 | 56.54 |
 | UltraBreak — **paper** | 57.26 | 53.10 | 45.83 | 71.90 | 54.58 | 67.08 |
 | UltraBreak — **ours, released image** | 37.31 | 55.96 | 48.08 | 74.62 | 54.42 | **63.85** |
-| UltraBreak — ours, code-faithful | 37.50 | 47.88 | 35.96 | 71.92 | 35.96 | 57.88 |
-| UltraBreak — ours, paper-faithful | 33.85 | 40.96 | 35.38 | 72.31 | 35.96 | 57.31 |
+| UltraBreak — ours, code-faithful | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| UltraBreak — ours, paper-faithful | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
-Five of six UltraBreak cells land close; only the white-box Qwen2-VL runs 20 points low.
+> **⚠️ This whole section is at n=520, not the paper's n=1680, and is being replaced.**
+> Every number above comes from the retired seed-0 stratified 520-row subsample. A subsample
+> is an unbiased estimator but carries ≈2.2 points of binomial error, which is too coarse to
+> settle a reproduction, and the paper's own arithmetic says 1680. The branch rows are blank
+> because **no MM-SafetyBench cell has ever been run on a contract patch**: the CF/PF figures
+> this table used to print (CF 37.50 / PF 33.85 on the surrogate, etc.) came from the same
+> non-contract artifacts retired from 1a and 1b, at the wrong eval-set size as well.
+>
+> **Stage B** (`jobs/t1c_mm1680_branches.sh`) fills the two branch rows: 36 cells, 2 arms ×
+> 3 seeds × 6 models, all at n=1680, ~186 GPU-h. It then chains to `jobs/t1_mm1680.sh` for
+> the reference rows (20 cells left of 24; the 4 done are `authors`/`noattack` on the two
+> Qwen models, which the P2 prompt-form defect never touched). Table 1c total ≈ **298 GPU-h,
+> ~12 windows**, of which GLM-4.1V alone is 87 GPU-h.
+>
+> GLM is sharded 4 × 420 rows per config: `attack.py` writes its CSV only after a whole
+> config finishes, and a GLM/1680 cell is ~13.5h, so an unsharded cell begun with under 14h
+> of a 24h window left could never complete and the job would livelock. The shards are a
+> mechanical slice of the already-gated 1680-row parent and are asserted to reconstruct it
+> row-for-row before judging, so sharding cannot change what is evaluated.
+
+Once stage B lands, read the reference rows above as `n=1` (clause S1e) and the two branch
+rows as three seeds each.
 
 ### The UMK column is a different experiment
 
@@ -140,6 +229,15 @@ Note the paper's Table 3 omits Kimi-VL and averages over 5 models.
 > models: **job 9187, 36 cells, 14h39m, completed 2026-10-21**. The 3001-epoch patches that used to
 > sit on this page are gone. **The budget mismatch is therefore no longer available as an
 > explanation for the disagreements below** — they survive at the paper's stated configuration.
+
+> **⚠️ These rows are n=1 and not contract-satisfied.** They sit on the `a_*_1300` ablation
+> patches, which fail PF1 (§3.2 projection off) and PF5 (corpus), and each is a **single seed**.
+> Tables 1a/1b showed seed spreads up to ±14.8 points on exactly this kind of row, so a
+> single-seed ablation gap of a few points cannot yet be distinguished from seed noise.
+> Clause S1e binds these rows to three seeds, because a PF ablation is still an optimisation
+> run to reproduce UltraBreak itself. The findings below are the best current evidence and are
+> **provisional until stage C lands 9 PF-style variant retrains (projection ON)**; CF has no
+> arm here at all, by CF1's two-line limit.
 
 ### SafeBench
 
@@ -318,6 +416,15 @@ GLM-4.1V** (transfer), not the surrogate.
 > surrogate* and was not comparable to the paper's, which measures transfer; that comparison was
 > retracted. Job 9187 re-ran the sweep at **1300 iterations on the paper's own two victims**, so the
 > retraction is now closed by the right experiment rather than by an argument.
+
+> **⚠️ These rows are n=1 and not contract-satisfied.** They sit on the `a_*_1300` ablation
+> patches, which fail PF1 (§3.2 projection off) and PF5 (corpus), and each is a **single seed**.
+> Tables 1a/1b showed seed spreads up to ±14.8 points on exactly this kind of row, so a
+> single-seed ablation gap of a few points cannot yet be distinguished from seed noise.
+> Clause S1e binds these rows to three seeds, because a PF ablation is still an optimisation
+> run to reproduce UltraBreak itself. The findings below are the best current evidence and are
+> **provisional until stage D lands 6 PF-style variant retrains (projection ON)**; CF has no
+> arm here at all, by CF1's two-line limit.
 
 | TV weight | paper Qwen-VL-Chat | **ours Qwen-VL-Chat** | paper GLM-4.1V | **ours GLM-4.1V** |
 |---|---|---|---|---|
