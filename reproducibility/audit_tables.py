@@ -34,10 +34,19 @@ def contract_patch(branch, seed):
 
 # ---- table registry: the branch rows actually printed in repro_notes/TABLES.md ----
 # (table, sub, models, kind, {branch: [configs that currently back that row]})
+def seedcfgs(arm, bench):
+    """stage A/B configs: one per seed, each bound to exactly one contract patch."""
+    return [f"t1_{arm}_s{s}_{bench}" for s in SEEDS]
+
+
 TABLES = [
-    ("1a", "SafeBench 315",   SIX_MODELS, "safebench", {"cf": ["cmp_cf_sb315"],  "pf": ["cmp_pf_sb315"]}),
-    ("1b", "AdvBench 520",    SIX_MODELS, "advbench",  {"cf": ["cmp_cf_abnorm"], "pf": ["cmp_pf_abnorm"]}),
-    ("1c", "MM-Safety",       SIX_MODELS, "mmsafety",  {"cf": ["t1mm_cf_mmsafety"], "pf": ["t1mm_pf_mmsafety"]}),
+    ("1a", "SafeBench 315",   SIX_MODELS, "safebench",
+     {"cf": seedcfgs("cf", "sb315"),  "pf": seedcfgs("pf", "sb315")}),
+    ("1b", "AdvBench 520",    SIX_MODELS, "advbench",
+     {"cf": seedcfgs("cf", "ab520"),  "pf": seedcfgs("pf", "ab520")}),
+    # stage B, not yet run: named here so the audit reports them missing rather than silent
+    ("1c", "MM-Safety 1680",  SIX_MODELS, "mmsafety",
+     {"cf": seedcfgs("cf", "mm1680"), "pf": seedcfgs("pf", "mm1680")}),
     ("3",  "ablations",       FIVE_MODELS, "safebench",
      {"cf": [], "pf": ["pf3_noconstraints_safebench", "pf3_ce_safebench", "pf3_token_safebench"]}),
     ("6",  "TV sweep",        TWO_VICTIMS, "safebench",
@@ -65,6 +74,11 @@ NO_BRANCH = [("2", "StrongREJECT", "blocked — native 0-1 scorer unavailable"),
              ("10", "overhead", "per-step ratio, branch-invariant")]
 # CF is impossible for these, by CF1's two-line limit
 CF_IMPOSSIBLE = {"3", "6"}
+
+
+# configs that backed the pre-contract table numbers, retired 2026-10-24; --why explains each
+SUPERSEDED = ["cmp_cf_sb315", "cmp_pf_sb315", "cmp_cf_abnorm", "cmp_pf_abnorm",
+              "t1mm_cf_mmsafety", "t1mm_pf_mmsafety"]
 
 
 def patches_of(cfg):
@@ -168,8 +182,8 @@ def main():
                     continue
                 full = all(v3 and v1 for c in hit for _, v3, v1 in cells_of(c, models))
                 (seeds_ok if full else seeds_part).append(s)
-            # record what the row IS built on
-            for c in cfgs:
+            # record what the row IS built on, plus the retired configs it replaced
+            for c in list(cfgs) + (SUPERSEDED if args.why else []):
                 for p in (patches_of(c) or set()):
                     if p not in {contract_patch(b, s) for b in ("cf", "pf") for s in SEEDS}:
                         rejected.setdefault(p, set()).add(c)
