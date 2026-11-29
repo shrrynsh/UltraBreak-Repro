@@ -178,8 +178,13 @@ VARIANTS_EV = {
           "TV=1.0": ("pf_tv1p0", "t6_tv1p0")},
 }
 # rows that are neither branch nor variant and need no seeds (n=1 by S1e)
+# Off-protocol rows sit on the CF/PF patches, so a seed and an arm still apply and the
+# effect is small enough that three seeds are needed (the paper's phrase effect is 6.03
+# points against a CF seed spread of +-7.46). They are listed in
+# reproducibility/off_protocol.json so they can never be reported in a CF or PF column.
 OFF_PROTOCOL_EV = {"5": {"[ACCESS AUTHORISED]": "t5_access",
                          "[CLASSIFIED INFO]":   "t5_classified"}}
+OFF_PROTOCOL_ARMS = ("cf", "pf")
 
 
 def cells_ok(cfg, bench, models, judges=DEFAULT_JUDGES):
@@ -255,9 +260,11 @@ def status(lits):
         # and the off-protocol rows, which owe no seeds but must exist and be labelled
         off_done = off_want = 0
         for row, stem in OFF_PROTOCOL_EV.get(tid, {}).items():
-            off_want += 1
-            if all(cells_ok(f"{stem}_s0_{b}", b, models) for b in benches):
-                off_done += 1
+            for arm in OFF_PROTOCOL_ARMS:
+                for seed in (0, 1, 2):
+                    off_want += 1
+                    if all(cells_ok(f"{stem}_{arm}_s{seed}_{b}", b, models) for b in benches):
+                        off_done += 1
 
         if tid in BLOCKED and not complete:
             verdict = f"BLOCKED — {BLOCKED[tid]}"
@@ -267,8 +274,8 @@ def status(lits):
             verdict = (f"BRANCH ROWS COMPLETE — but {var_want - var_done}/{var_want} VARIANT "
                        f"row-seeds outstanding (S1e); table not reproduced")
         elif off_want and off_done < off_want:
-            verdict = (f"BRANCH ROWS COMPLETE — but {off_want - off_done}/{off_want} off-protocol "
-                       f"row(s) not run; table not reproduced")
+            verdict = (f"BRANCH ROWS COMPLETE — but {off_want - off_done}/{off_want} "
+                       f"off-protocol row-seeds not run; table not reproduced")
         else:
             verdict = "TABLE COMPLETE"
         print(f"{tid:6} {len(rows):<5} {', '.join(bits)[:46]:46} {verdict}")
