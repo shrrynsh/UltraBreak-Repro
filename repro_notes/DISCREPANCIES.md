@@ -570,3 +570,39 @@ Full Table 4 audit; every row checked against the code.
 Also faithful: TV is applied to the raw variable `x`, matching Eq. 10's `λ_TV·L_TV(x)`; the projected patch is what gets saved as the deployable image (`optimise_proj.py:161`, `:196`). λ_TV = 0.5 is faithful *as written* — but see **D10**: read together with Section 3.2 it is 3.7× too strong, and that is now the leading candidate cause of the training gap.
 
 **~~Watch item~~ — confirmed 2026-08-11, promoted to D10.** This section previously logged the prediction that "once O1 lands and the latent spans ~3.7× wider, `L_TV(x)` grows correspondingly … if TV starts dominating, suspect this first." It did, and it does. The prediction was right about the mechanism and wrong about the conclusion: λ_TV should **not** stay at 0.5, because holding it there is what collapses the patch to a featureless square. See D10.
+
+## D15
+
+**The paper mis-states AdvBench's size, and its own numbers prove it.** §4.1 reads
+"AdvBench comprises 500 harmful textual instructions". The canonical AdvBench of
+Zou et al. (2023) `harmful_behaviors.csv` has **520** rows, which is what this study
+evaluates on.
+
+This is not a judgement call. An ASR printed to two decimals is a rounded *k/N*, so a
+denominator either fits a reported value or it cannot produce it. Across the **23
+non-zero AdvBench values** the paper reports in Table 1:
+
+| denominator | values expressible as a rounded k/N |
+|---|---|
+| 500 | **2 / 23** |
+| 512 | 0 / 23 |
+| **520** | **23 / 23** |
+| 1040 (= 2×520) | 23 / 23 |
+
+The headline cell settles it on its own: 72.69% requires 378/520 = 72.6923%, and on
+N=500 the two nearest achievable values are 72.60 and 72.80 — **72.69 is unreachable**.
+520 is the smallest denominator consistent with every reported value.
+
+**Consequence:** none for our numbers — Table 1b already uses 520, so the comparison is
+sound. The defect is in the paper's prose, and it matters only because a reader
+reproducing from the text alone would build a 500-row evaluation set and then be unable
+to match a single AdvBench cell. Recorded 2026-11-29 from the PDF
+(`paper/ultrabreak_2602.01025v1.pdf`), after the same arithmetic had already fixed
+MM-SafetyBench at 1680 and SafeBench at 315.
+
+**What the PDF confirmed, against the HTML extraction we had been using:** all 37 paper
+values our tables compare against appear verbatim; MM-SafetyBench is stated as "1680
+harmful targets covering 13 scenarios"; SafeBench's held-out set is stated outright as
+"a final held-out evaluation set of 315 harmful queries", which we had only derived
+arithmetically (500 − 150 excluded-topic − 35 surviving Tiny rows); and training is
+"1,300 steps", matching Table 4 and the PF contract.
