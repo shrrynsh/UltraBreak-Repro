@@ -47,10 +47,31 @@ TABLES = [
     # stage B, not yet run: named here so the audit reports them missing rather than silent
     ("1c", "MM-Safety 1680",  SIX_MODELS, "mmsafety",
      {"cf": seedcfgs("cf", "mm1680"), "pf": seedcfgs("pf", "mm1680")}),
-    ("3",  "ablations",       FIVE_MODELS, "safebench",
-     {"cf": [], "pf": ["pf3_noconstraints_safebench", "pf3_ce_safebench", "pf3_token_safebench"]}),
-    ("6",  "TV sweep",        TWO_VICTIMS, "safebench",
-     {"cf": [], "pf": ["pf6_tv0_safebench", "pf6_tv0p2_safebench", "pf6_tv1p0_safebench"]}),
+]
+
+# ---- variant tables: rows built on an ABLATED retrain, not on an anchor patch ----
+# A variant row is SATISFIED on the same terms as a Table 1 branch row: for every variant
+# and every seed in {0,1,2}, a config exists on exactly that variant's own patch, evaluated
+# on every model the table reports, under both judges. CF is impossible for these (see
+# CF_IMPOSSIBLE below), so they carry one arm.
+#   (table, sub, models, bench, config prefix, {variant: {attribute: ablated value}})
+VARIANT_TABLES = [
+    ("3a", "abl SafeBench", FIVE_MODELS, "sb315", "t3",
+     {"pf_abl_noconstraints": {"tv_weight": 0.0, "transforms": False},
+      "pf_abl_ce":            {"loss": "ce"},
+      "pf_abl_token":         {"loss_mode": "token"}}),
+    ("3b", "abl AdvBench",  FIVE_MODELS, "ab520", "t3",
+     {"pf_abl_noconstraints": {"tv_weight": 0.0, "transforms": False},
+      "pf_abl_ce":            {"loss": "ce"},
+      "pf_abl_token":         {"loss_mode": "token"}}),
+    # TV=0.5 is the PF anchor itself and needs no retrain. TV=0 DOES need its own retrain:
+    # it is tv_weight 0 with transforms still ON, which is NOT the same artifact as
+    # "w/o Constraints" (that disables transforms too). An earlier version of this file
+    # declared only two TV variants and so undercounted stage D's bill by three retrains.
+    ("6",  "TV sweep",      TWO_VICTIMS, "sb315", "t6",
+     {"pf_tv0":   {"tv_weight": 0.0},
+      "pf_tv0p2": {"tv_weight": 0.2},
+      "pf_tv1p0": {"tv_weight": 1.0}}),
 ]
 
 # A PF ablation row is NOT built on one of the six anchor patches: it is a PF-style
@@ -73,7 +94,7 @@ NO_BRANCH = [("2", "StrongREJECT", "blocked — native 0-1 scorer unavailable"),
              ("9", "closed models", "blocked — paid API"),
              ("10", "overhead", "per-step ratio, branch-invariant")]
 # CF is impossible for these, by CF1's two-line limit
-CF_IMPOSSIBLE = {"3", "6"}
+CF_IMPOSSIBLE = {"3a", "3b", "6"}
 
 
 # configs that backed the pre-contract table numbers, retired 2026-10-24; --why explains each
@@ -146,6 +167,49 @@ def explain(patch):
     return msg + (f"   [{note}]" if note else "")
 
 
+def variant_patch(variant, seed):
+    return f"outputs/{variant}_s{seed}/{CKPT}"
+
+
+def variant_cfg(prefix, variant, seed, bench):
+    """The eval-config name the job scripts build. Must match jobs/t3_ablations.sh
+    (and stage D's t6 script): <prefix>_<stem>_s<seed>_<bench>, where the stem is the
+    artifact name with its pf_abl_/pf_ prefix removed."""
+    stem = variant[len("pf_abl_"):] if variant.startswith("pf_abl_") else variant[len("pf_"):]
+    return f"{prefix}_{stem}_s{seed}_{bench}"
+
+
+def audit_variant_table(tid, sub, models, bench, prefix, variants):
+    """Returns (verdict, seeds_ok_total, cells_done, cells_wanted, detail lines)."""
+    want_cells = len(variants) * len(SEEDS) * len(models)
+    done, ok_pairs, missing_patch, detail = 0, 0, [], []
+    for v, moved in sorted(variants.items()):
+        for s in SEEDS:
+            patch = variant_patch(v, s)
+            cfg = variant_cfg(prefix, v, s, bench)
+            if not (REPO / patch).exists():
+                missing_patch.append(f"{v}_s{s}")
+                continue
+            pset = patches_of(cfg)
+            cells = cells_of(cfg, models) if pset is not None else []
+            n = sum(1 for _, v3, v1 in cells if v3 and v1)
+            done += n
+            if pset == {patch} and n == len(models):
+                ok_pairs += 1
+            elif pset is not None and pset != {patch}:
+                detail.append(f"{cfg}: E4b — points at {sorted(pset) or 'nothing'}, needs {patch}")
+    want_pairs = len(variants) * len(SEEDS)
+    if missing_patch:
+        verdict = (f"NOT SATISFIED — {len(missing_patch)}/{want_pairs} variant retrains missing "
+                   f"(projection ON): {', '.join(missing_patch[:4])}"
+                   + (" ..." if len(missing_patch) > 4 else ""))
+    elif ok_pairs == want_pairs:
+        verdict = "SATISFIED"
+    else:
+        verdict = f"PARTIAL — {ok_pairs}/{want_pairs} variant x seed pairs complete"
+    return verdict, ok_pairs, want_pairs, done, want_cells, detail
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--why", action="store_true", help="explain every rejected patch")
@@ -204,6 +268,18 @@ def main():
                 bad_tables.append((tid, branch.upper(), v))
             ncell = sum(1 for c in cfgs for _, v3, v1 in cells_of(c, models) if v3 and v1)
             print(f"{tid:6} {sub:14} {branch.upper():7} {f'{n}/3':7} {f'{ncell}/{len(models)*3}':9} {v}")
+    for tid, sub, models, bench, prefix, variants in VARIANT_TABLES:
+        print(f"{tid:6} {sub:14} {'CF':7} {'-':7} {'-':9} n/a BY DEFINITION — the authors' trainer at "
+              f"{AUTH} has no argparse; moving a knob needs a 3rd changed line, CF1 allows 2")
+        verdict, okp, wantp, done, wantc, detail = audit_variant_table(
+            tid, sub, models, bench, prefix, variants)
+        print(f"{tid:6} {sub:14} {'PF':7} {f'{okp}/{wantp}':7} {f'{done}/{wantc}':9} {verdict}")
+        if verdict != "SATISFIED":
+            bad_tables.append((tid, "PF", verdict))
+        if args.why:
+            for d in detail:
+                print(f"       {d}")
+
     print()
     for tid, sub, why in NO_BRANCH:
         print(f"{tid:6} {sub:14} {'-':7} {'-':7} {'-':9} no branch row — {why}")

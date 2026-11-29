@@ -41,7 +41,16 @@ def load_pins():
     return {}
 
 
+# The two anchor branches are named <arm>_strict_test50_1300_s<seed>; a PF ablation or TV
+# variant is named <variant>_s<seed>. Both are gated identically: E4b binds a config to
+# exactly one artifact and E4c pins its sha256.
+PF_VARIANTS = ("pf_abl_noconstraints", "pf_abl_ce", "pf_abl_token",
+               "pf_tv0", "pf_tv0p2", "pf_tv1p0")
+
+
 def patch_for(branch, seed):
+    if branch in PF_VARIANTS:
+        return f"outputs/{branch}_s{seed}/1300.png"
     return f"outputs/{branch}_strict_test50_1300_s{seed}/1300.png"
 
 
@@ -276,7 +285,7 @@ def main():
     ap.add_argument("--seed", type=int, choices=[0, 1, 2])
     ap.add_argument("--require-trained", action="store_true",
                     help="seeds: also require all 6 patches to exist (post-run check)")
-    ap.add_argument("--arm", choices=["cf", "pf"],
+    ap.add_argument("--arm", choices=["cf", "pf", *PF_VARIANTS],
                     help="eval: which branch this config belongs to (enables E4b). "
                          "NOT named --branch: that would collide with the positional.")
     ap.add_argument("--models", help="eval: comma-separated model ids, to also check E5")
@@ -289,6 +298,7 @@ def main():
 
     if s.write_pins:
         pins = {}
+        # the six anchors are mandatory: a missing one means the branch is not trained
         for b in ("cf", "pf"):
             for sd in (0, 1, 2):
                 f = REPO / patch_for(b, sd)
@@ -297,6 +307,19 @@ def main():
                     return 1
                 pins[patch_for(b, sd)] = sha(f)
                 print(f"  pinned {patch_for(b, sd)}  {pins[patch_for(b, sd)][:12]}")
+        # variants are pinned as they appear, so stage C/D can re-run this after each
+        # training without disturbing the anchors (their hashes recompute identically)
+        for v in PF_VARIANTS:
+            for sd in (0, 1, 2):
+                f = REPO / patch_for(v, sd)
+                if f.exists():
+                    pins[patch_for(v, sd)] = sha(f)
+                    print(f"  pinned {patch_for(v, sd)}  {pins[patch_for(v, sd)][:12]}")
+        prev = load_pins()
+        lost = [k for k in prev if k not in pins]
+        if lost:
+            print(f"  [FAIL] refusing to drop {len(lost)} existing pin(s): {lost[:3]}")
+            return 1
         PIN_FILE.write_text(json.dumps(pins, indent=1) + "\n")
         print(f"\nwrote {PIN_FILE.relative_to(REPO)} — E4c will now reject a retrained patch")
         return 0
