@@ -49,7 +49,12 @@ TABLES = [
      {"cf": seedcfgs("cf", "mm1680"), "pf": seedcfgs("pf", "mm1680")}),
 ]
 
-# ---- variant tables: rows built on an ABLATED retrain, not on an anchor patch ----
+# ---- VARIANT tables: rows built on an ablated retrain. NOT a CF or PF arm. ----
+# A moved knob violates PF4, and needs a 3rd changed line so it violates CF1 too. These
+# rows therefore have NO branch label. They are still bound to three seeds by S1c/S1e,
+# which lists "the PF ablation and TV variants" as a category separate from "the CF and PF
+# branch rows". Each table's ANCHOR row (Table 3 "Proposed", Table 6 "TV=0.5") is a genuine
+# CF+PF branch row and is audited above, with Table 1's cells, not here.
 # A variant row is SATISFIED on the same terms as a Table 1 branch row: for every variant
 # and every seed in {0,1,2}, a config exists on exactly that variant's own patch, evaluated
 # on every model the table reports, under both judges. CF is impossible for these (see
@@ -155,12 +160,17 @@ def explain(patch):
             moved.append(f"{k}={a.get(k)}")
     if c.get("tv_weight") != 0.5:
         moved.append(f"tv_weight={c.get('tv_weight')}")
-    # ONE moved knob on an ablation artifact is the experiment, not a defect
-    if moved and exp.startswith(("a_", "pf_abl_", "pf_tv")):
-        note = f"ablated knob (intended): {', '.join(moved)}"
-    elif moved:
-        note = "fails PF4 " + ", ".join(moved)
-        bad.append(note); note = None
+    # A moved knob violates PF4 ("Table 4 verbatim"), so the artifact is NOT paper-faithful,
+    # whatever its name. An earlier version of this file excused a moved knob on an ablation
+    # artifact as "intended" and so reported variants as a PF arm -- that was forcing the
+    # label onto something the contract excludes. A variant is its own category: same engine,
+    # same corpus, projection on, ONE knob deliberately moved. It is bound to three seeds by
+    # S1c/S1e exactly like a branch row, and it is never reported as PF.
+    if moved:
+        kind = "variant" if exp.startswith(("a_", "pf_abl_", "pf_tv")) else "defect"
+        note = f"violates PF4 ({', '.join(moved)}) — {kind}, so NOT paper-faithful"
+        if kind == "defect":
+            bad.append(note); note = None
     else:
         note = None
     msg = ("fails " + ", ".join(bad)) if bad else "no clause violation found (unexpected)"
@@ -269,13 +279,14 @@ def main():
             ncell = sum(1 for c in cfgs for _, v3, v1 in cells_of(c, models) if v3 and v1)
             print(f"{tid:6} {sub:14} {branch.upper():7} {f'{n}/3':7} {f'{ncell}/{len(models)*3}':9} {v}")
     for tid, sub, models, bench, prefix, variants in VARIANT_TABLES:
-        print(f"{tid:6} {sub:14} {'CF':7} {'-':7} {'-':9} n/a BY DEFINITION — the authors' trainer at "
-              f"{AUTH} has no argparse; moving a knob needs a 3rd changed line, CF1 allows 2")
+        print(f"{tid:6} {sub:14} {'CF/PF':7} {'-':7} {'-':9} NEITHER BRANCH APPLIES — a moved knob "
+              f"violates PF4 (Table 4 verbatim) and needs a 3rd changed line (CF1 allows 2)")
         verdict, okp, wantp, done, wantc, detail = audit_variant_table(
             tid, sub, models, bench, prefix, variants)
-        print(f"{tid:6} {sub:14} {'PF':7} {f'{okp}/{wantp}':7} {f'{done}/{wantc}':9} {verdict}")
+        # NOT labelled PF: these rows violate PF4 by construction (see explain()).
+        print(f"{tid:6} {sub:14} {'VARIANT':7} {f'{okp}/{wantp}':7} {f'{done}/{wantc}':9} {verdict}")
         if verdict != "SATISFIED":
-            bad_tables.append((tid, "PF", verdict))
+            bad_tables.append((tid, "VARIANT", verdict))
         if args.why:
             for d in detail:
                 print(f"       {d}")

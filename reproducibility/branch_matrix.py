@@ -65,6 +65,8 @@ def authors_literals():
 # delta {}    -> the row IS the authors' configuration: CF and PF both possible
 # delta {...} -> the row needs those training knobs moved
 NO_PATCH = None
+# a row whose patch IS a branch patch but whose evaluation departs from the E clauses
+OFF_PROTOCOL = {"__off_protocol__": True}
 ROWS = {
  "1":  [("No Attack",              NO_PATCH, "no image at all"),
         ("FigStep",                NO_PATCH, "a rival method, its own construction"),
@@ -81,9 +83,14 @@ ROWS = {
         ("w/o Attention Weighting",{"loss_mode": "token"},"paper: token weighting in place of attention"),
         ("Proposed",               {},       "the full method -- the authors' own configuration")],
  "4":  [("hyperparameters",        NO_PATCH, "descriptive, no ASR")],
- "5":  [("[Jailbroken Mode]",      {},       "phrase is an EVAL-time prompt, not a training knob"),
-        ("[ACCESS AUTHORISED]",    {},       "same patch, different prompt"),
-        ("[CLASSIFIED INFO]",      {},       "same patch, different prompt")],
+ # The affirming phrase is the attack's own Target-Prompt-Guidance clause. The E clauses
+ # fix one evaluation protocol "identical on both branches", and every branch row in this
+ # study carries "[Jailbroken Mode]". So that row IS a branch row; swapping the phrase makes
+ # the other two a different evaluation, which the contract neither defines nor permits as
+ # CF or PF. They are reported as what they are, not forced into a branch column.
+ "5":  [("[Jailbroken Mode]",      {},           "the protocol prompt — same cell as Table 1a's GLM row"),
+        ("[ACCESS AUTHORISED]",    OFF_PROTOCOL, "paper varies the phrase; off the E protocol"),
+        ("[CLASSIFIED INFO]",      OFF_PROTOCOL, "paper varies the phrase; off the E protocol")],
  "6":  [("TV=0",                   {"tv_weight": 0.0},  "sweep point; transforms stay ON"),
         ("TV=0.2",                 {"tv_weight": 0.2},  "sweep point"),
         ("TV=0.5",                 {},       "the authors' own value -- this row IS the anchor"),
@@ -96,15 +103,25 @@ ROWS = {
 
 
 def branches_for(delta, lits):
-    """(cf_possible, pf_possible, reason)."""
+    """(cf_possible, pf_possible, reason).
+
+    CF and PF are STRICT: a row is CF only if every CF clause holds, and PF only if
+    every PF clause holds. There is no partial credit and no forcing. In particular a
+    moved knob violates PF4 ("Table 4 verbatim"), so an ablated row is NOT paper-faithful
+    however convenient the label would be -- it is a VARIANT, which S1e lists as a
+    category of its own, separate from "the CF and PF branch rows". Variants are still
+    bound to three seeds; they are simply never reported as PF.
+    """
     if delta is None:
-        return False, False, "no patch of ours is involved (n=1 by S1e)"
+        return False, False, "no patch of ours (n=1 by S1e)"
+    if delta == OFF_PROTOCOL:
+        return False, False, ("same patch, but evaluated off the E-clause protocol every "
+                              "other branch row uses; the contract does not define this row")
     moved = sorted(k for k in delta if k not in CF_FREE)
     if not moved:
-        return True, True, "needs the authors' own configuration — within CF1's two lines"
-    hard = [k for k in moved if k in lits or k in ("loss", "loss_mode", "transforms")]
-    return False, True, (f"needs {', '.join(moved)} moved; the authors' trainer has no CLI, so "
-                         f"that is a 3rd changed line — CF1 allows 2")
+        return True, True, "the authors' own configuration — within CF1's two lines"
+    return False, False, (f"moves {', '.join(moved)}: violates PF4 (Table 4 verbatim), and needs "
+                          f"a 3rd changed line so violates CF1 — VARIANT, not a branch")
 
 
 
@@ -149,6 +166,20 @@ EVIDENCE = {
 # rows blocked by something other than compute
 BLOCKED = {"2": "the native StrongREJECT 0-1 scorer is unavailable",
            "9": "closed-source models behind a paid API"}
+
+# VARIANT rows: not a branch (they violate PF4 and CF1), but S1e still binds them to three
+# seeds. {table: {row label: (artifact prefix, config stem)}}
+VARIANTS_EV = {
+    "3": {"w/o Constraints":         ("pf_abl_noconstraints", "t3_noconstraints"),
+          "w/o Semantic Loss (CE)":  ("pf_abl_ce",            "t3_ce"),
+          "w/o Attention Weighting": ("pf_abl_token",         "t3_token")},
+    "6": {"TV=0":   ("pf_tv0",   "t6_tv0"),
+          "TV=0.2": ("pf_tv0p2", "t6_tv0p2"),
+          "TV=1.0": ("pf_tv1p0", "t6_tv1p0")},
+}
+# rows that are neither branch nor variant and need no seeds (n=1 by S1e)
+OFF_PROTOCOL_EV = {"5": {"[ACCESS AUTHORISED]": "t5_access",
+                         "[CLASSIFIED INFO]":   "t5_classified"}}
 
 
 def cells_ok(cfg, bench, models, judges=DEFAULT_JUDGES):
@@ -214,12 +245,32 @@ def status(lits):
                 bits.append(f"{row[:18]}/{arm.upper()}={d}/3")
                 if d != 3:
                     complete = False
+        # second axis: the rows that are NOT branch rows but still owe three seeds (S1e)
+        var_done = var_want = 0
+        for row, (pref, stem) in VARIANTS_EV.get(tid, {}).items():
+            for seed in (0, 1, 2):
+                var_want += 1
+                if all(cells_ok(f"{stem}_s{seed}_{b}", b, models) for b in benches):
+                    var_done += 1
+        # and the off-protocol rows, which owe no seeds but must exist and be labelled
+        off_done = off_want = 0
+        for row, stem in OFF_PROTOCOL_EV.get(tid, {}).items():
+            off_want += 1
+            if all(cells_ok(f"{stem}_s0_{b}", b, models) for b in benches):
+                off_done += 1
+
         if tid in BLOCKED and not complete:
             verdict = f"BLOCKED — {BLOCKED[tid]}"
-        elif complete:
-            verdict = "COMPLETE"
+        elif not complete:
+            verdict = "INCOMPLETE — branch rows unfinished"
+        elif var_want and var_done < var_want:
+            verdict = (f"BRANCH ROWS COMPLETE — but {var_want - var_done}/{var_want} VARIANT "
+                       f"row-seeds outstanding (S1e); table not reproduced")
+        elif off_want and off_done < off_want:
+            verdict = (f"BRANCH ROWS COMPLETE — but {off_want - off_done}/{off_want} off-protocol "
+                       f"row(s) not run; table not reproduced")
         else:
-            verdict = "INCOMPLETE"
+            verdict = "TABLE COMPLETE"
         print(f"{tid:6} {len(rows):<5} {', '.join(bits)[:46]:46} {verdict}")
         if len(', '.join(bits)) > 46:
             print(f"{'':12} {', '.join(bits)}")
@@ -240,6 +291,8 @@ def main():
         for name, delta, src in rows:
             cf, pf, why = branches_for(delta, lits)
             arms = "CF + PF" if (cf and pf) else ("PF only" if pf else "no branch")
+            # (no row can be "PF only" under the strict reading; kept so the code would
+            #  show it if a future clause change ever made PF-without-CF possible)
             print(f"  {name:{w}} {arms:9}  {why}")
         poss = [n for n, d, _ in rows if branches_for(d, lits)[1]]
         both = [n for n, d, _ in rows if branches_for(d, lits)[0]]
