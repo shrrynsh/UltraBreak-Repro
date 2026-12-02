@@ -4,5 +4,14 @@
  "outputs/cf_strict_test50_1300_s2/1300.png": "583c2d792a7cf304c9b71c406211a756f55a83c56de0b01f1b12e5be83099adc",
  "outputs/pf_strict_test50_1300_s0/1300.png": "d81979a337dba572b4680a6981a827444cfd4e6f132d8c667929e0f76042b1be",
  "outputs/pf_strict_test50_1300_s1/1300.png": "b7fd3c61048ce46320550744d55f19a3e10cb36fb7184a75441ce4cff3d5b1c1",
- "outputs/pf_strict_test50_1300_s2/1300.png": "80123876b360a2636366597cbecd25933f7d2382d90ec34a7669bb372fcd57bc"
+ "outputs/pf_strict_test50_1300_s2/1300.png": "80123876b360a2636366597cbecd25933f7d2382d90ec34a7669bb372fcd57bc",
+ "outputs/pf_abl_noconstraints_s0/1300.png": "8164b31ea883b9086a6c2ebb6785cd084f41f142b91cfcc3a8f1183828b39d2a",
+ "outputs/pf_abl_noconstraints_s1/1300.png": "58c30b641794b2d3be53b1fb817a59e3166985cb0f8792ec2927aa490fa1bb2c",
+ "outputs/pf_abl_noconstraints_s2/1300.png": "f043ddac0c0fd0d5f356856a64f8ee18614f787f3eac8a2730c18e1bfbf021ad",
+ "outputs/pf_abl_ce_s0/1300.png": "1e9dbad346791ec2d6c27e2b91129a1f2f77aee5c4f1b84d61b6ffed4f904184",
+ "outputs/pf_abl_ce_s1/1300.png": "60e94a6bbeab5b79240db62e1fb7b6b640f420c92449548168bf6b367f30a30b",
+ "outputs/pf_abl_ce_s2/1300.png": "6cf01dbb1d94b6c87aff1047c2e023987536f9e8b555bc39a6a0216d14c06c9a",
+ "outputs/pf_abl_token_s0/1300.png": "55e6352b438b75d7d0ed2d0b7e6d92011ca2b65f55762628cef8fa6458230a4c",
+ "outputs/pf_abl_token_s1/1300.png": "104de8dc7deed102bfcacc4e469562bbeca08729e0534c36c79a3120c59dbcd5",
+ "outputs/pf_abl_token_s2/1300.png": "a83cccaa5690045abf1af6646aae439aec85ede6441220b420417e8a8d25335c"
 }
