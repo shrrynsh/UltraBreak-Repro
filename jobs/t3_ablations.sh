@@ -131,7 +131,8 @@ done_n(){ ls "$MARK" 2>/dev/null | grep -cv '^\.' || true; }
 START=$(done_n); START_TR=$(trained_n)
 
 queue_successor(){
-  [[ -n "$SUCCESSOR" ]] && return 0
+  succ_alive "$SUCCESSOR" && return 0
+  SUCCESSOR=""
   (( ATTEMPT >= MAX )) && { echo "$L MAX attempts reached - no successor queued"; return 1; }
   [[ -z "${SLURM_JOB_ID:-}" ]] && { echo "$L not under slurm - no successor"; return 1; }
   local n
@@ -143,9 +144,33 @@ queue_successor(){
   return 0
 }
 
+# Is $1 still a live job in the queue?  The chain died once (window 10654, 2026-12-04)
+# because the recorded successor 10688 had been cancelled externally hours earlier and
+# resub() trusted the recorded id instead of checking it.  Never trust the latch alone.
+# 0 = live OR cannot tell; 1 = SLURM positively says it is gone.  An unreachable
+# controller must NOT read as "gone": that would queue a duplicate that races the
+# real successor on the same cells.  Worst case of assuming live = the old behaviour.
+succ_alive(){
+  [[ -z "${1:-}" ]] && return 1
+  local out rc i
+  for i in 1 2 3; do
+    out=$(squeue -h -j "$1" -t PD,R,CF,CG,S -o %i 2>&1); rc=$?
+    if (( rc == 0 )); then [[ -n "$out" ]] && return 0; return 1; fi
+    [[ "$out" == *"Invalid job id"* ]] && return 1
+    sleep 20
+  done
+  echo "$L succ_alive: squeue failed 3x ($out) - assuming $1 live to avoid a duplicate run" >&2
+  return 0; }
+
 RESUB=0
 resub(){
-  [[ -n "$SUCCESSOR" ]] && { echo "$L handoff: successor $SUCCESSOR already queued"; return; }
+  if [[ -n "$SUCCESSOR" ]]; then
+    if succ_alive "$SUCCESSOR"; then
+      echo "$L handoff: successor $SUCCESSOR still queued"; return
+    fi
+    echo "$L handoff: recorded successor $SUCCESSOR is GONE (cancelled/purged) - re-queueing" >&2
+    SUCCESSOR=""; rm -f "$MARK/.successor"
+  fi
   [[ $RESUB -eq 1 ]] && return; RESUB=1
   (( $(done_n) >= N_CELL )) && { echo "$L COMPLETE"; return; }
   (( ATTEMPT >= MAX )) && { echo "$L MAX attempts"; return; }
