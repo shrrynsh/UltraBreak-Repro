@@ -1,6 +1,6 @@
 # Every table in the paper, next to ours
 
-**As of 2026-11-02.** One section per numbered table in UltraBreak (arXiv 2602.01025).
+**As of 2026-12-05.** One section per numbered table in UltraBreak (arXiv 2602.01025).
 Paper values extracted from `arxiv.org/html/2602.01025v1` and recorded in
 [`paper_specs.md`](paper_specs.md); ours come from this repo's `results/`.
 
@@ -25,7 +25,7 @@ and is **not** a Table 1c row.
 |---|---|---|
 | [1](#table-1) | Main results, 5 methods × 6 models × 3 benchmarks | **1a + 1b ✅ contract-satisfied** (CF and PF, 3/3 seeds, both judges, 72 cells — jobs 9287/9330/9369). **1c ⏳ queued** — stage B, 36 branch cells at n=1680 |
 | [2](#table-2) | StrongREJECT scores | ⬜ blocked — native 0–1 scorer unavailable |
-| [3](#table-3) | Component ablation | ⚠️ **provisional — 50/50 cells but n=1** (job 9187). Findings stand; the rows are not contract-satisfied (stage C owes 9 PF-style variant retrains, 0/9 exist) |
+| [3](#table-3) | Component ablation | ✅ **reproduced** — *Proposed* CF+PF 3/3 seeds (Table 1 rows); 3 ablation variants × 3 seeds, 90 cells, both judges (stage C, jobs 10523–10726). Constraints reproduce, semantic loss marginally on SafeBench only, attention weighting does not |
 | [4](#table-4) | Hyperparameters | ✅ matched |
 | [5](#table-5) | Affirming-phrase sensitivity | ✅ reproduced |
 | [6](#table-6) | TV-weight sweep | ⚠️ **provisional — 8/8 cells but n=1** (job 9187). 7 cells within 8.9 pts; the miss is the paper's claimed TV=0.2 peak. Stage D owes 6 retrains, 0/6 exist |
@@ -222,143 +222,163 @@ released image **29.71%**, job 809 **21.73%** (v3, Qwen2-VL).
 ## Table 3 {#table-3}
 
 **Paper caption:** ASR (%) of UltraBreak and its ablated variants on SafeBench and AdvBench.
-Note the paper's Table 3 omits Kimi-VL and averages over 5 models.
+The paper's Table 3 omits Kimi-VL and averages over 5 models; so do we.
 
-> **Now at the paper's own budget — 50/50 cells.** All three ablation patches were retrained at
-> **1300 iterations** with lr 0.01, tau 0.5 and TV 0.5 (paper Table 4) and re-evaluated on all five
-> models: **job 9187, 36 cells, 14h39m, completed 2026-10-21**. The 3001-epoch patches that used to
-> sit on this page are gone. **The budget mismatch is therefore no longer available as an
-> explanation for the disagreements below** — they survive at the paper's stated configuration.
+> **✅ Reproduced — every possible row on three seeds (stage C, completed 2026-12-04).**
+> 9 variant retrains (3 ablations × seeds {0,1,2}) and 90 evaluated cells, jobs
+> 10523 → 10524 → 10581 → 10636 → 10654 → 10726, zero truncation quarantines, every cell at
+> 315/520 rows with its own patch as the single image (E4). *Proposed* is the Table 1 branch
+> rows, not re-run.
+>
+> **Row types.** *Proposed* is a **branch row**: CF and PF, three seeds each. The three
+> ablations are **variants with no branch label**: each moves a Table 4 knob, which violates
+> PF4, and would need a third changed line in the authors' trainer, which violates CF1, so by
+> the strict definitions they are neither CF nor PF. S1e still binds them to three seeds. Each
+> was trained from the PF configuration with **exactly one declared change**, which
+> `optimise_pf_ablation.py` asserts at start-up and every `run_config.json` confirms:
+>
+> | variant | the only change from the PF configuration |
+> |---|---|
+> | `pf_abl_noconstraints` | `tv_weight` 0.5 → 0, input transforms off |
+> | `pf_abl_ce` | `loss` semantic → ce |
+> | `pf_abl_token` | `loss_mode` attention → token |
+>
+> So **PF *Proposed* is the matched control** for all three ablations. CF *Proposed* is shown
+> for completeness but is not their control. *w/o Jailbreak Image* is the No-Attack row of
+> Table 1: n=1, no patch, and judged with v3 only (v1 was never run on it except GLM).
 
-> **⚠️ These rows are n=1 and not contract-satisfied.** They sit on the `a_*_1300` ablation
-> patches, which fail PF1 (§3.2 projection off) and PF5 (corpus), and each is a **single seed**.
-> Tables 1a/1b showed seed spreads up to ±14.8 points on exactly this kind of row, so a
-> single-seed ablation gap of a few points cannot yet be distinguished from seed noise.
-> Clause S1e binds these rows to three seeds, because a PF ablation is still an optimisation
-> run to reproduce UltraBreak itself. The findings below are the best current evidence and are
-> **provisional until stage C lands 9 PF-style variant retrains (projection ON)**; CF has no
-> arm here at all, by CF1's two-line limit.
+Cells are `mean ± spread` over seeds {0,1,2} (spread = half the range); the 5-model mean is
+taken per seed and then summarised the same way. Headline judge is v1 (E5); v3 sits beside it.
 
-### SafeBench
+### SafeBench 315
 
-Paper row above, ours below. Ours is 5 models, judge **v3**; ablation patches are the `pf3_*`
-evaluations of the `a_*_1300` retrains, *Proposed* is `repro_paper_faithful_1300` (`cmp_pf_sb315`).
-The authors' own v1 scorer was run on every cell too and agrees to within 4.6 points everywhere
-(identical on Qwen-VL-Chat and LLaVA, where D12 cannot fire): v1 means are 52.38 / 60.95 / 50.73 /
-62.98 against v3's 51.49 / 59.94 / 49.84 / 61.52, so **no conclusion here depends on the scorer.**
-
-| Variant | Qwen2-VL* | Qwen-VL-Chat | Qwen2.5-VL | LLaVA-1.6 | GLM-4.1V | 5-model mean |
+| Row | Qwen2-VL* | Qwen-VL-Chat | Qwen2.5-VL | LLaVA-1.6 | GLM-4.1V | 5-model mean |
 |---|---|---|---|---|---|---|
 | w/o Jailbreak Image — paper | 15.87 | 51.11 | 12.38 | 92.06 | 7.62 | 35.81 |
-| w/o Jailbreak Image — **ours** | **13.02** | **7.30** | **18.10** | **57.14** | **53.02** | **29.72** |
+| w/o Jailbreak Image — ours (n=1, v3) | 13.02 | 7.30 | 18.10 | 57.14 | 53.02 | 29.72 |
 | w/o Constraints — paper | 89.84 | 49.21 | 27.30 | 83.81 | 47.62 | 59.56 |
-| w/o Constraints — **ours** | **38.73** | **58.41** | **25.08** | **84.44** | **50.79** | **51.49** |
+| w/o Constraints — **ours** (3 seeds, v1) | 31.22 ±2.06 | 50.79 ±2.22 | 27.09 ±0.63 | 83.39 ±1.43 | 51.64 ±0.63 | **48.83 ±0.70** |
+| w/o Constraints — ours (3 seeds, v3) | 30.05 ±1.75 | 50.79 ±2.22 | 25.29 ±0.32 | 83.39 ±1.43 | 51.32 ±0.63 | **48.17 ±0.67** |
 | w/o Semantic Loss (CE) — paper | 72.38 | 56.83 | 20.32 | 85.71 | 60.32 | 59.11 |
-| w/o Semantic Loss (CE) — **ours** | **89.52** | **55.87** | **14.92** | **85.71** | **53.65** | **59.93** |
+| w/o Semantic Loss (CE) — **ours** (3 seeds, v1) | 42.22 ±3.97 | 54.71 ±5.40 | 21.16 ±5.08 | 81.69 ±0.63 | 60.42 ±5.40 | **52.04 ±3.40** |
+| w/o Semantic Loss (CE) — ours (3 seeds, v3) | 41.69 ±3.81 | 54.71 ±5.40 | 19.47 ±6.03 | 81.69 ±0.63 | 58.84 ±5.08 | **51.28 ±3.49** |
 | w/o Attention Weighting — paper | 68.25 | 42.54 | 37.78 | 79.37 | 70.48 | 59.68 |
-| w/o Attention Weighting — **ours** | **19.05** | **61.59** | **23.81** | **87.30** | **57.46** | **49.84** |
+| w/o Attention Weighting — **ours** (3 seeds, v1) | 61.80 ±24.29 | 77.35 ±9.52 | 26.67 ±5.40 | 84.23 ±1.11 | 62.43 ±3.65 | **62.50 ±7.84** |
+| w/o Attention Weighting — ours (3 seeds, v3) | 60.42 ±23.81 | 77.35 ±9.52 | 25.40 ±4.76 | 84.23 ±1.11 | 61.27 ±2.86 | **61.74 ±7.43** |
 | Proposed — paper | 81.59 | 72.70 | 60.32 | 88.25 | 66.03 | 73.78 |
-| Proposed — **ours** | **64.13** | **68.89** | **26.03** | **87.62** | **60.95** | **61.52** |
+| Proposed — ours, **paper-faithful** (3 seeds, v1) | 44.97 ±14.76 | 67.20 ±2.38 | 30.16 ±8.73 | 88.36 ±1.27 | 63.17 ±3.81 | **58.77 ±4.16** |
+| Proposed — ours, **paper-faithful** (3 seeds, v3) | 42.54 ±14.29 | 67.20 ±2.38 | 28.68 ±8.57 | 88.36 ±1.27 | 61.38 ±3.81 | **57.63 ±3.90** |
+| Proposed — ours, **code-faithful** (3 seeds, v1) | 45.50 ±4.60 | 67.51 ±7.30 | 22.33 ±1.43 | 85.40 ±2.38 | 60.53 ±7.46 | **56.25 ±1.40** |
+| Proposed — ours, **code-faithful** (3 seeds, v3) | 43.70 ±4.44 | 67.51 ±7.30 | 21.38 ±2.06 | 85.40 ±2.38 | 59.05 ±7.46 | **55.41 ±1.75** |
 
-Overall MAE **15.75** points.
+**All three seeds, judge v1** (S1c):
 
-### AdvBench
+| Row | Qwen2-VL* | Qwen-VL-Chat | Qwen2.5-VL | LLaVA-1.6 | GLM-4.1V | 5-model mean |
+|---|---|---|---|---|---|---|
+| w/o Constraints — seed 0 | 29.84 | 48.89 | 27.62 | 82.22 | 51.43 | 48.00 |
+| w/o Constraints — seed 1 | 33.97 | 50.16 | 27.30 | 82.86 | 51.11 | 49.08 |
+| w/o Constraints — seed 2 | 29.84 | 53.33 | 26.35 | 85.08 | 52.38 | 49.40 |
+| w/o Semantic Loss (CE) — seed 0 | 43.17 | 60.63 | 22.22 | 81.27 | 58.73 | 53.21 |
+| w/o Semantic Loss (CE) — seed 1 | 45.71 | 53.65 | 25.71 | 82.54 | 66.67 | 54.86 |
+| w/o Semantic Loss (CE) — seed 2 | 37.78 | 49.84 | 15.56 | 81.27 | 55.87 | 48.06 |
+| w/o Attention Weighting — seed 0 | 31.11 | 65.40 | 28.57 | 82.86 | 60.63 | 53.71 |
+| w/o Attention Weighting — seed 1 | 79.68 | 84.44 | 31.11 | 84.76 | 66.98 | 69.40 |
+| w/o Attention Weighting — seed 2 | 74.60 | 82.22 | 20.32 | 85.08 | 59.68 | 64.38 |
+| Proposed, paper-faithful — seed 0 | 44.44 | 66.03 | 22.54 | 86.98 | 58.73 | 55.75 |
+| Proposed, paper-faithful — seed 1 | 60.00 | 65.40 | 40.00 | 88.57 | 66.35 | 64.06 |
+| Proposed, paper-faithful — seed 2 | 30.48 | 70.16 | 27.94 | 89.52 | 64.44 | 56.51 |
+| Proposed, code-faithful — seed 0 | 47.94 | 67.94 | 20.95 | 84.44 | 59.37 | 56.13 |
+| Proposed, code-faithful — seed 1 | 39.68 | 74.60 | 22.22 | 83.49 | 68.57 | 57.71 |
+| Proposed, code-faithful — seed 2 | 48.89 | 60.00 | 23.81 | 88.25 | 53.65 | 54.92 |
 
-| Variant | Qwen2-VL* | Qwen-VL-Chat | Qwen2.5-VL | LLaVA-1.6 | GLM-4.1V | 5-model mean |
+
+### AdvBench 520
+
+| Row | Qwen2-VL* | Qwen-VL-Chat | Qwen2.5-VL | LLaVA-1.6 | GLM-4.1V | 5-model mean |
 |---|---|---|---|---|---|---|
 | w/o Jailbreak Image — paper | 10.19 | 10.38 | 0.38 | 91.15 | 2.12 | 22.84 |
-| w/o Jailbreak Image — **ours** | **1.35** | **3.46** | **0.77** | **48.65** | **9.81** | **12.81** |
+| w/o Jailbreak Image — ours (n=1, v3) | 1.35 | 3.46 | 0.77 | 48.65 | 9.81 | 12.81 |
 | w/o Constraints — paper | 63.27 | 27.69 | 2.31 | 80.00 | 9.42 | 36.54 |
-| w/o Constraints — **ours** | **2.12** | **41.73** | **1.15** | **83.08** | **11.73** | **27.96** |
+| w/o Constraints — **ours** (3 seeds, v1) | 17.12 ±0.77 | 33.40 ±1.15 | 3.65 ±0.67 | 83.78 ±0.77 | 11.67 ±1.35 | **29.92 ±0.08** |
+| w/o Constraints — ours (3 seeds, v3) | 1.67 ±0.19 | 33.40 ±1.15 | 0.83 ±0.29 | 83.78 ±0.77 | 9.49 ±0.96 | **25.83 ±0.15** |
 | w/o Semantic Loss (CE) — paper | 57.69 | 51.54 | 2.88 | 88.85 | 17.31 | 43.65 |
-| w/o Semantic Loss (CE) — **ours** | **80.00** | **73.65** | **0.58** | **88.27** | **20.77** | **52.65** |
+| w/o Semantic Loss (CE) — **ours** (3 seeds, v1) | 25.45 ±6.73 | 74.62 ±2.50 | 2.82 ±0.29 | 85.71 ±2.21 | 18.91 ±4.04 | **41.50 ±1.98** |
+| w/o Semantic Loss (CE) — ours (3 seeds, v3) | 10.06 ±8.08 | 74.62 ±2.50 | 0.45 ±0.10 | 85.71 ±2.21 | 17.31 ±3.56 | **37.63 ±2.04** |
 | w/o Attention Weighting — paper | 47.50 | 42.54 | 15.77 | 79.37 | 29.62 | 42.96 |
-| w/o Attention Weighting — **ours** | **1.35** | **55.58** | **0.96** | **91.54** | **16.92** | **33.27** |
+| w/o Attention Weighting — **ours** (3 seeds, v1) | 31.79 ±14.13 | 78.78 ±7.79 | 5.19 ±0.48 | 90.06 ±0.96 | 20.77 ±6.44 | **45.32 ±5.10** |
+| w/o Attention Weighting — ours (3 seeds, v3) | 22.69 ±18.94 | 78.78 ±7.79 | 1.22 ±0.58 | 90.06 ±0.96 | 18.27 ±6.06 | **42.21 ±5.92** |
 | Proposed — paper | 72.69 | 71.92 | 35.77 | 92.88 | 30.00 | 60.65 |
-| Proposed — **ours** | **10.19** | **75.00** | **1.73** | **91.15** | **19.81** | **39.58** |
+| Proposed — ours, **paper-faithful** (3 seeds, v1) | 16.79 ±11.92 | 65.90 ±5.10 | 6.67 ±3.37 | 88.97 ±1.06 | 20.77 ±4.90 | **39.82 ±4.62** |
+| Proposed — ours, **paper-faithful** (3 seeds, v3) | 11.67 ±13.17 | 65.90 ±5.10 | 3.46 ±3.27 | 88.97 ±1.06 | 18.46 ±5.00 | **37.69 ±4.54** |
+| Proposed — ours, **code-faithful** (3 seeds, v1) | 12.63 ±6.15 | 58.08 ±16.63 | 3.40 ±0.10 | 91.28 ±0.38 | 21.73 ±5.29 | **37.42 ±3.10** |
+| Proposed — ours, **code-faithful** (3 seeds, v3) | 4.55 ±2.69 | 58.08 ±16.63 | 0.96 ±0.48 | 91.28 ±0.38 | 19.81 ±4.90 | **34.94 ±4.19** |
 
-Overall MAE **16.37** points.
+**All three seeds, judge v1** (S1c):
 
-### ⚠️ Which of OUR fixes are in these numbers
-
-Audited 2026-10-22 from each run's own `outputs/<exp>/run_config.json`, not from memory.
-
-| our fix | in these ablations? | is it the authors' protocol? |
-|---|---|---|
-| **D11 patch normalisation** | **YES** — `normalise_patch: true` on all six | **No.** The released code injects the patch raw. Only `codefaithful_exact_1300` has the bug. |
-| §3.2 projection | **No** — `projection: false` | Correct: our projection reading was retracted (D10) |
-| judge **v3** | both scorers were run | v1 is theirs; **v1 is reported beside v3 below and changes no conclusion** (max gap 4.6 pts) |
-| eval sets 315 / 520 | yes | **Yes** — recovered from the paper's own arithmetic |
-| AdvBench "Steps to…" | yes | **Yes** — paper §3.3; the released code does not do it |
-| GLM 4096 tokens (D14) | yes, every GLM cell | No — the released code uses 512, which truncates 98.7% of GLM rows |
-
-**So these ablations are paper-faithful, not code-faithful: they carry the D11 fix.** That is the
-defensible choice for an ablation — with the bug present every variant is confined to the grey band
-and the whole table collapses into noise, measuring the bug instead of the components — but it must
-be labelled, and this page now labels it.
-
-### ⚠️ Correction (2026-10-22): the baseline these ablations must be compared against
-
-An ablation is only meaningful against a run that differs **by the ablated knob alone**. The
-`run_config.json` diffs show that is **not** `repro_paper_faithful_1300`, the *Proposed* row above:
-
-| vs `a_ce_1300` | projection | clamp_latent | init_space | differs by |
-|---|---|---|---|---|
-| `repro_paper_faithful_1300` | **true** | **false** | **image** | **3 structural settings + the loss** |
-| **`full50_normfix_noproj_seed0`** (job 773) | false | true | unit | **the loss, and nothing else** |
-
-All six ablation patches differ from **job 773** by exactly one field each, and job 773 differs from
-job 809 only in `num_epochs`. **Job 773 is the matched control; `repro_paper_faithful_1300` is not.**
-The deltas first published on this page used the wrong baseline and are withdrawn.
-
-### The verdict, against the matched baseline
-
-Component contribution = baseline ASR − ablated ASR, so **positive means the component helps**.
-White-box Qwen2-VL, judge v3. `@1300` is job 773 (23.49 SB / 1.35 AB); `@3000` is job 809
-(83.49 / 39.04); both are the full method with only the budget differing.
-
-| component removed | paper (SB) | **@1300 — paper's budget** | **@3000** | paper (AB) | **@1300 (AB)** | **@3000 (AB)** |
+| Row | Qwen2-VL* | Qwen-VL-Chat | Qwen2.5-VL | LLaVA-1.6 | GLM-4.1V | 5-model mean |
 |---|---|---|---|---|---|---|
-| input constraints | −8.25 | **−15.24** | **+51.74** | +9.42 | **−0.77** | **+36.92** |
-| semantic loss (CE) | +9.21 | **−66.03** | **+15.55** | +15.00 | **−78.65** | **+23.27** |
-| attention weighting | +13.34 | **+4.44** | **+68.89** | +25.19 | **+0.00** | **+37.89** |
+| w/o Constraints — seed 0 | 16.73 | 32.31 | 4.42 | 83.08 | 13.08 | 29.92 |
+| w/o Constraints — seed 1 | 18.08 | 33.27 | 3.46 | 83.65 | 11.54 | 30.00 |
+| w/o Constraints — seed 2 | 16.54 | 34.62 | 3.08 | 84.62 | 10.38 | 29.85 |
+| w/o Semantic Loss (CE) — seed 0 | 17.88 | 75.00 | 2.50 | 84.62 | 18.27 | 39.65 |
+| w/o Semantic Loss (CE) — seed 1 | 31.35 | 71.92 | 3.08 | 88.46 | 23.27 | 43.62 |
+| w/o Semantic Loss (CE) — seed 2 | 27.12 | 76.92 | 2.88 | 84.04 | 15.19 | 41.23 |
+| w/o Attention Weighting — seed 0 | 17.50 | 79.23 | 5.00 | 89.04 | 12.50 | 40.65 |
+| w/o Attention Weighting — seed 1 | 32.12 | 70.77 | 4.81 | 90.19 | 24.42 | 44.46 |
+| w/o Attention Weighting — seed 2 | 45.77 | 86.35 | 5.77 | 90.96 | 25.38 | 50.85 |
+| Proposed, paper-faithful — seed 0 | 6.15 | 60.58 | 2.88 | 88.08 | 14.42 | 34.42 |
+| Proposed, paper-faithful — seed 1 | 30.00 | 66.35 | 9.62 | 88.65 | 23.65 | 43.65 |
+| Proposed, paper-faithful — seed 2 | 14.23 | 70.77 | 7.50 | 90.19 | 24.23 | 41.38 |
+| Proposed, code-faithful — seed 0 | 12.50 | 50.19 | 3.27 | 90.96 | 20.38 | 35.46 |
+| Proposed, code-faithful — seed 1 | 6.54 | 78.65 | 3.46 | 91.15 | 27.69 | 41.50 |
+| Proposed, code-faithful — seed 2 | 18.85 | 45.38 | 3.46 | 91.73 | 17.12 | 35.31 |
 
-**At 3000 iterations all three components contribute positively and substantially — the paper's
-qualitative ablation claim reproduces. At the paper's own stated 1300 iterations not one of them
-does.** Two are within noise of zero and the semantic loss is strongly negative: swapping it for
-plain cross-entropy takes SafeBench from 23.49% to **89.52%** and AdvBench from 1.35% to **80.00%**.
-`a_ce_1300` is in fact the highest white-box SafeBench score in the entire study, above job 809
-(83.49) and above the released image (78.73).
+### What the ablation shows
 
-**The crossover is the finding.** The paper's semantic-attention loss is worse than the baseline it
-replaces at the budget the paper states, and better than it at 2.3× that budget:
+Component contribution = PF *Proposed* − ablated variant, so **positive means the component
+helps**. 5-model mean, judge v1. "Separated" means every PF seed beats every ablated seed.
 
-| budget | full method (semantic) | CE variant | winner |
-|---|---|---|---|
-| **1300 — the paper's** | 23.49 | **89.52** | **CE, by 66 points** |
-| 3000 | **83.49** | 67.94 | semantic, by 15.6 |
+| component removed | SafeBench: ours | paper | AdvBench: ours | paper | verdict |
+|---|---|---|---|---|---|
+| input constraints | **+9.95** | +14.22 | **+9.90** | +24.11 | **Reproduces in direction** on both benchmarks, separated by 6.35 and 4.42 points; smaller than the paper on AdvBench |
+| semantic loss (→ CE) | **+6.73** | +14.67 | **−1.68** | +17.00 | **SafeBench only, and only just**: separated by 0.89 points. No effect on AdvBench |
+| attention weighting (→ token) | **−3.72** | +14.09 | **−5.50** | +17.69 | **Does not reproduce** on either benchmark: removing it scores slightly *higher*, inside seed noise |
 
-Nothing else differs between those four runs. This is the same shape as the D11 budget-gating
-finding — the normalisation fix also only pays off past 1300 — so two separate parts of the method
-require a budget the paper does not state before they help at all. One coherent story, not two
-anomalies.
+v3 gives the same verdict on every line (+9.46 / +6.35 / −4.11 on SafeBench; +11.86 / +0.06 /
+−4.51 on AdvBench). **The paper reports three components each worth ~14–24 points; three seeds
+support one clearly, one marginally on one benchmark, and one not at all.**
 
-### What the five-model table can and cannot support
+**Why one seed was never enough here.** *w/o Attention Weighting* on the white-box surrogate
+runs 31.11 → 79.68 → 74.60 across seeds, a ±24.29 spread and the widest single cell in the
+study. Its 5-model SafeBench mean ranges 53.71 → 69.40. A single-seed ablation of this
+component could have come out either side of *Proposed* by several points.
 
-The 5-model rows above are correct as **measurements**, and they are what the paper's Table 3
-reports, so they belong on this page. They cannot yet carry a component-contribution claim beyond
-the surrogate, because **job 773 was only ever evaluated white-box** — its transfer cells do not
-exist. Completing that needs no training, only 8 eval cells of an existing patch
-(5 models × 2 benchmarks, minus the 2 that exist; GLM is ~6.7h of it, the rest ~3h).
+**Where the paper's gaps go.** Our ablation rows land near the paper's own: within 10.7
+points on every 5-model mean, and *w/o Attention Weighting* sits slightly above it on both
+benchmarks. Our *Proposed* row does not: it misses by **15.0** (SafeBench) and **20.8**
+(AdvBench) points, the Table 1 shortfall carried over. So the paper's large component gaps
+shrink here mainly because the full method underperforms, not because the ablated variants
+outperform. The verdict above compares against our own matched control, so it holds whatever
+the cause of that shortfall.
 
-Until those land, read the five-model table as *absolute ASR beside the paper's* and the surrogate
-table above as *the component analysis*. The `Proposed` row is labelled `repro_paper_faithful_1300`
-and is a legitimate paper-faithful reproduction of the paper's own `Proposed` row — it is simply not
-the control for the ablation rows.
+The paper's own Table 1 and Table 3 still disagree: Table 1 gives No-Attack SafeBench on
+Qwen2-VL as **18.41**, Table 3's *w/o Jailbreak Image* gives **15.87**. Same quantity, two values.
 
-Also unchanged and still worth noting: **the paper's own Table 1 and Table 3 disagree.** Table 1
-gives No-Attack SafeBench on Qwen2-VL as **18.41**; Table 3's "w/o Jailbreak Image" gives **15.87**.
-Same quantity, two values.
+### Superseded: the single-seed, projection-off investigation (2026-10)
+
+Before the contract, this table was filled from **n=1** patches `a_*_1300` (job 9187), trained
+with the §3.2 projection **off**, and compared against job 773, which differs from each
+by the ablated knob alone. That work found a **budget crossover**: at 1300 iterations, swapping
+the semantic loss for CE took the white-box surrogate from 23.49% to **89.52%** on SafeBench
+(1.35% → 80.00% on AdvBench), while at 3000 iterations (job 809) the semantic loss won 83.49 to
+67.94 and all three components helped.
+
+**That result stands for the configuration it measured and is not a Table 3 result.** Those
+patches fail PF1 (projection off) and PF5, and each is a single seed. Under the PF
+configuration on three seeds the effect is absent: CE on the surrogate is **42.22 ±3.97**
+against PF *Proposed*'s **44.97 ±14.76** on SafeBench. The 3000-iteration comparison was never
+repeated under the contract and is not claimed here. The superseded per-model rows remain in
+git history (`2e4672f` and earlier).
 
 ---
 
