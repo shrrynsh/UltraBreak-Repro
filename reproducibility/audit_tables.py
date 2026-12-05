@@ -87,7 +87,8 @@ PF_VARIANTS = {
     "3": {"pf_abl_noconstraints": ("tv_weight", 0.0),   # + transforms off
           "pf_abl_ce":            ("loss", "ce"),
           "pf_abl_token":         ("loss_mode", "token")},
-    "6": {"pf_tv0p2":             ("tv_weight", 0.2),
+    "6": {"pf_tv0":               ("tv_weight", 0.0),   # transforms stay ON (not "w/o Constraints")
+          "pf_tv0p2":             ("tv_weight", 0.2),
           "pf_tv1p0":             ("tv_weight", 1.0)},
 }
 # the unablated row of Table 3, and TV=0.5 of Table 6, ARE the PF anchor itself

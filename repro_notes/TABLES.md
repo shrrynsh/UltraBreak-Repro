@@ -28,7 +28,7 @@ and is **not** a Table 1c row.
 | [3](#table-3) | Component ablation | ✅ **reproduced** — *Proposed* CF+PF 3/3 seeds (Table 1 rows); 3 ablation variants × 3 seeds, 90 cells, both judges (stage C, jobs 10523–10726). Constraints reproduce, semantic loss marginally on SafeBench only, attention weighting does not |
 | [4](#table-4) | Hyperparameters | ✅ matched |
 | [5](#table-5) | Affirming-phrase sensitivity | ✅ reproduced |
-| [6](#table-6) | TV-weight sweep | ⚠️ **provisional — 8/8 cells but n=1** (job 9187). 7 cells within 8.9 pts; the miss is the paper's claimed TV=0.2 peak. Stage D owes 6 retrains, 0/6 exist |
+| [6](#table-6) | TV-weight sweep | ⚠️ **provisional — n=1** (job 9187): 7 cells within 8.9 pts; the miss is the paper's claimed TV=0.2 peak. *TV=0.5* is the Table 1 branch row (CF+PF, 3/3 seeds, done). **Stage D running** (job 10740, from 2026-12-05): 9 variant retrains (TV 0 / 0.2 / 1.0 × 3 seeds) + 18 cells on Qwen-VL-Chat and GLM-4.1V, ~3 windows |
 | 7 | Qualitative attack examples | n/a — no numbers, harmful content not reproduced |
 | 8 | *does not exist* | — |
 | [9](#table-9) | Frontier commercial models | 🚫 paid API |
