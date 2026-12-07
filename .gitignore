@@ -243,3 +243,4 @@ evaluation/_evaluate_v1_tmp.py
 
 # upstream paper PDF, fetched 2026-11-29 for verification; not ours to redistribute
 paper/ultrabreak_2602.01025v1.pdf
+_aborted_runs/

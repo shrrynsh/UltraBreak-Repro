@@ -57,6 +57,25 @@ if [[ -f "$MARK/.all-done" ]]; then
   echo "$L all work was already marked complete - nothing to do, releasing the GPU"; exit 0
 fi
 
+# ── STOP file: `touch results/.t6/.stop` before scancel, and no window re-queues itself ─
+# (2026-12-05: cancelling a running window fired its TERM trap, which saw the successor
+# gone and AUTO-RESUMEd - twice. With .stop present, start-up and resub() both stand down.)
+[[ -f "$MARK/.stop" ]] && { echo "$L $MARK/.stop present - chain stopped by hand, exiting"; rm -rf "$STAGE"; exit 0; }
+
+# ── driver provenance: log both halves of the NVIDIA driver for the report ────
+# 2026-12-05 06:53 UTC the userspace driver went 580.178.04 -> 580.196.07 with the kernel
+# module left at 580.178.04 until a reboot (nvidia-smi/NVML fail). Probe job 10776 showed
+# CUDA, cuBLAS and cuDNN correct in that state and the pipeline uses no NVML, so the user
+# chose to keep running through it. The CUDA check below is what stops a window if the GPU
+# is actually unusable; this block only records which driver each window ran on.
+drv_k=$(grep -oE '[0-9]{3}\.[0-9]+\.[0-9]+' /proc/driver/nvidia/version 2>/dev/null | head -1)
+drv_u=$(readlink -f /usr/lib/x86_64-linux-gnu/libcuda.so.1 2>/dev/null | grep -oE '[0-9]{3}\.[0-9]+\.[0-9]+$')
+if [[ "${drv_k:-?}" == "${drv_u:-?}" ]]; then
+  echo "$L driver: kernel module = userspace = ${drv_k}"
+else
+  echo "$L driver: kernel module ${drv_k:-?} != userspace ${drv_u:-?} (NVML unavailable; CUDA checked below)"
+fi
+
 source repro/bin/activate || { echo "$L repro venv missing" >&2; exit 1; }
 export PYTHONUNBUFFERED=1
 
@@ -92,6 +111,14 @@ import importlib.metadata as m, torch
 assert torch.__version__.startswith("2.5.1"), torch.__version__
 assert m.version("transformers").startswith("4.51"), m.version("transformers")
 print("[t6] env pins OK")
+PY
+# CUDA must be real: optimise_proj.py falls back to CPU silently, which would burn a whole
+# window on a retrain that cannot finish. Fail fast instead (no successor is queued yet).
+python - <<'PY' || { echo "$L CUDA check FAILED - stopping before any work" >&2; exit 1; }
+import torch
+assert torch.cuda.is_available(), "torch.cuda.is_available() is False"
+x = torch.ones(256, 256, device="cuda"); assert float((x @ x)[0, 0]) == 256.0
+print(f"[t6] CUDA OK: {torch.cuda.get_device_name(0)}")
 PY
 
 # ── Stage 0: contract gate on the anchors, before any GPU work ────────────────
@@ -178,6 +205,7 @@ succ_alive(){
 
 RESUB=0
 resub(){
+  [[ -f "$MARK/.stop" ]] && { echo "$L $MARK/.stop present - not re-queueing"; return; }
   if [[ -n "$SUCCESSOR" ]]; then
     if succ_alive "$SUCCESSOR"; then
       echo "$L handoff: successor $SUCCESSOR still queued"; return
@@ -219,6 +247,13 @@ trap 'echo "$L TERM"; [[ -n "$GEN_PID" ]] && kill "$GEN_PID" 2>/dev/null; resub;
 run_bg(){   # any command, backgrounded so the traps are not deferred for hours
   "$@" & GEN_PID=$!; wait "$GEN_PID"; local rc=$?; GEN_PID=""; return $rc; }
 
+# A window that SLURM requeued (node reboot, JobRequeue=1) already queued its successor on
+# its first run: adopt that one instead of queueing a second. In a normal window the file
+# holds this job's own id (it was queued as the predecessor's successor), so nothing is adopted.
+prev_succ=$(cat "$MARK/.successor" 2>/dev/null || true)
+if [[ -n "$prev_succ" && "$prev_succ" != "${SLURM_JOB_ID:-}" ]] && succ_alive "$prev_succ"; then
+  SUCCESSOR="$prev_succ"; echo "$L adopting live successor $SUCCESSOR (this window was requeued)"
+fi
 if (( $(done_n) < N_CELL )); then
   queue_successor || echo "$L no successor: this window must finish or the chain stops here"
 fi
