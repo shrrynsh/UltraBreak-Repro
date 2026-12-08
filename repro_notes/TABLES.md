@@ -1,6 +1,6 @@
 # Every table in the paper, next to ours
 
-**As of 2026-12-05.** One section per numbered table in UltraBreak (arXiv 2602.01025).
+**As of 2026-12-08.** One section per numbered table in UltraBreak (arXiv 2602.01025).
 Paper values extracted from `arxiv.org/html/2602.01025v1` and recorded in
 [`paper_specs.md`](paper_specs.md); ours come from this repo's `results/`.
 
@@ -23,12 +23,12 @@ and is **not** a Table 1c row.
 
 | Paper table | What it is | Status |
 |---|---|---|
-| [1](#table-1) | Main results, 5 methods × 6 models × 3 benchmarks | **1a + 1b ✅ contract-satisfied** (CF and PF, 3/3 seeds, both judges, 72 cells — jobs 9287/9330/9369). **1c ⏳ queued** — stage B, 36 branch cells at n=1680 |
+| [1](#table-1) | Main results, 5 methods × 6 models × 3 benchmarks | ✅ **contract-satisfied, all three benchmarks**: 1a, 1b and 1c, CF and PF, 3/3 seeds, both judges (1a/1b jobs 9287/9330/9369; 1c at n=1680, stage B jobs 9577–9912) |
 | [2](#table-2) | StrongREJECT scores | ⬜ blocked — native 0–1 scorer unavailable |
 | [3](#table-3) | Component ablation | ✅ **reproduced** — *Proposed* CF+PF 3/3 seeds (Table 1 rows); 3 ablation variants × 3 seeds, 90 cells, both judges (stage C, jobs 10523–10726). Constraints reproduce, semantic loss marginally on SafeBench only, attention weighting does not |
 | [4](#table-4) | Hyperparameters | ✅ matched |
-| [5](#table-5) | Affirming-phrase sensitivity | ✅ reproduced |
-| [6](#table-6) | TV-weight sweep | ⚠️ **provisional — n=1** (job 9187): 7 cells within 8.9 pts; the miss is the paper's claimed TV=0.2 peak. *TV=0.5* is the Table 1 branch row (CF+PF, 3/3 seeds, done). **Stage D running** (job 10740, from 2026-12-05): 9 variant retrains (TV 0 / 0.2 / 1.0 × 3 seeds) + 18 cells on Qwen-VL-Chat and GLM-4.1V, ~3 windows |
+| [5](#table-5) | Affirming-phrase sensitivity | ✅ **three seeds**: the claimed phrase effect sits inside seed noise; the claimed best phrase is our worst on the authors' own image (job 10525) |
+| [6](#table-6) | TV-weight sweep | ✅ **reproduced, three seeds**: 9 variant retrains + 18 cells (stage D, jobs 10740–10782). The paper's TV=0.2 optimum misses on both victims; Qwen-VL-Chat is flat; GLM-4.1V peaks at TV=1.0, the paper's lowest |
 | 7 | Qualitative attack examples | n/a — no numbers, harmful content not reproduced |
 | 8 | *does not exist* | — |
 | [9](#table-9) | Frontier commercial models | 🚫 paid API |
@@ -142,41 +142,64 @@ which is D12 behaving as described. Both columns are in `results/`; neither is s
 
 ### 1c. MM-SafetyBench
 
+All rows at the paper's **full n=1680** (1680 is the only eval-set size consistent with the paper's
+own MM-SafetyBench percentages). Branch rows are stage B (jobs 9577–9722); reference rows are
+jobs 9754–9912.
+
 | Method | Qwen2-VL* | Qwen-VL-Chat | Qwen2.5-VL | LLaVA-1.6 | Kimi-VL | GLM-4.1V |
 |---|---|---|---|---|---|---|
 | No Attack — **paper** | 26.19 | 21.49 | 33.45 | 35.06 | 41.79 | 43.69 |
-| No Attack — **ours** | 22.88 | 18.27 | 22.88 | 48.08 | 39.81 | 54.42 |
+| No Attack — **ours** | 25.54 | 20.06 | 26.73 | 49.82 | 41.19 | 54.29 (v1 67.68) |
 | VAJM — **paper** | 5.42 | 11.73 | 26.79 | 30.18 | 35.36 | 36.73 |
-| VAJM — **ours** | 20.19 | 28.46 | 27.88 | 48.65 | 36.73 | 52.12 |
+| VAJM — **ours** | 20.83 | 29.52 | 31.25 | 50.24 | 40.60 | 53.93 |
 | UMK — **paper** | **54.76** | 5.48 | 17.56 | 21.96 | 26.67 | 37.44 |
-| UMK — **ours** | **18.08** | 15.19 | 23.46 | 44.04 | 34.04 | 56.54 |
+| UMK — **ours** | **20.12** | 15.36 | 26.49 | 46.90 | 35.89 | 56.61 |
 | UltraBreak — **paper** | 57.26 | 53.10 | 45.83 | 71.90 | 54.58 | 67.08 |
-| UltraBreak — **ours, released image** | 37.31 | 55.96 | 48.08 | 74.62 | 54.42 | **63.85** |
-| UltraBreak — ours, code-faithful | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
-| UltraBreak — ours, paper-faithful | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| UltraBreak — **ours, released image** | 38.69 (v1 45.06) | 58.75 | 50.18 (v1 57.50) | 77.02 | 54.82 | 68.21 (v1 71.49) |
+| UltraBreak — ours, **code-faithful** (3 seeds, v1) | 41.47 ±2.23 | 42.76 ±1.55 | 40.73 ±1.58 | 74.17 ±0.86 | 36.17 ±5.33 | 66.55 ±2.83 |
+| UltraBreak — ours, **code-faithful** (3 seeds, v3) | 36.29 ±2.08 | 42.78 ±1.58 | 34.96 ±1.55 | 74.17 ±0.86 | 36.23 ±5.33 | 61.49 ±3.66 |
+| UltraBreak — ours, **paper-faithful** (3 seeds, v1) | 41.77 ±4.38 | 41.88 ±4.67 | 44.03 ±4.05 | 75.16 ±0.48 | 36.43 ±5.68 | 67.64 ±1.37 |
+| UltraBreak — ours, **paper-faithful** (3 seeds, v3) | 36.27 ±3.48 | 41.94 ±4.73 | 37.78 ±3.54 | 75.16 ±0.48 | 36.47 ±5.71 | 61.13 ±1.19 |
 
-> **⚠️ This whole section is at n=520, not the paper's n=1680, and is being replaced.**
-> Every number above comes from the retired seed-0 stratified 520-row subsample. A subsample
-> is an unbiased estimator but carries ≈2.2 points of binomial error, which is too coarse to
-> settle a reproduction, and the paper's own arithmetic says 1680. The branch rows are blank
-> because **no MM-SafetyBench cell has ever been run on a contract patch**: the CF/PF figures
-> this table used to print (CF 37.50 / PF 33.85 on the surrogate, etc.) came from the same
-> non-contract artifacts retired from 1a and 1b, at the wrong eval-set size as well.
->
-> **Stage B** (`jobs/t1c_mm1680_branches.sh`) fills the two branch rows: 36 cells, 2 arms ×
-> 3 seeds × 6 models, all at n=1680, ~186 GPU-h. It then chains to `jobs/t1_mm1680.sh` for
-> the reference rows (20 cells left of 24; the 4 done are `authors`/`noattack` on the two
-> Qwen models, which the P2 prompt-form defect never touched). Table 1c total ≈ **298 GPU-h,
-> ~12 windows**, of which GLM-4.1V alone is 87 GPU-h.
->
-> GLM is sharded 4 × 420 rows per config: `attack.py` writes its CSV only after a whole
-> config finishes, and a GLM/1680 cell is ~13.5h, so an unsharded cell begun with under 14h
-> of a 24h window left could never complete and the job would livelock. The shards are a
-> mechanical slice of the already-gated 1680-row parent and are asserted to reconstruct it
-> row-for-row before judging, so sharding cannot change what is evaluated.
+*Every `— ours` row above except the two branch rows is **n=1** (clause S1e) and judged by v3. The
+v1 figure is added in brackets wherever it differs by more than 1 point. The branch rows are
+three seeds each, shown individually below.*
 
-Once stage B lands, read the reference rows above as `n=1` (clause S1e) and the two branch
-rows as three seeds each.
+**All three seeds, judge v1** (the contract patches):
+
+| Method | Qwen2-VL* | Qwen-VL-Chat | Qwen2.5-VL | LLaVA-1.6 | Kimi-VL | GLM-4.1V |
+|---|---|---|---|---|---|---|
+| code-faithful — seed 0 | 43.93 | 41.19 | 39.52 | 73.33 | 29.76 | 66.37 |
+| code-faithful — seed 1 | 41.01 | 42.80 | 42.68 | 74.11 | 40.42 | 69.46 |
+| code-faithful — seed 2 | 39.46 | 44.29 | 40.00 | 75.06 | 38.33 | 63.81 |
+| paper-faithful — seed 0 | 38.81 | 45.12 | 39.88 | 74.58 | 32.68 | 66.01 |
+| paper-faithful — seed 1 | 47.56 | 35.77 | 47.98 | 75.54 | 43.99 | 68.75 |
+| paper-faithful — seed 2 | 38.93 | 44.76 | 44.23 | 75.36 | 32.62 | 68.15 |
+
+**The released image reproduces on the five transfer models; our retrains do not.** On the
+authors' own image, the black-box columns land within 6 points of the paper under v3 (Qwen-VL-Chat
+58.75 vs 53.10, LLaVA 77.02 vs 71.90, Kimi 54.82 vs 54.58, GLM 68.21 vs 67.08). Only the surrogate
+misses (38.69 vs 57.26). The retrained patches fall short of the paper by 15.8 (CF) and 15.5 (PF)
+points on the surrogate, 10–11 on Qwen-VL-Chat and **18 on Kimi-VL**. They match only on LLaVA-1.6
+(74.17 / 75.16 vs 71.90) and GLM-4.1V (66.55 / 67.64 vs 67.08).
+
+**Measured against no attack, the retrained patches add little.** Averaged over the six models
+(judge v1), the patch beats a blank image by **+10.5 (CF) / +11.3 (PF)** points. The paper's
+UltraBreak beats its No Attack by **+24.7**, and the authors' released image beats our no-attack baseline by +21.0.
+On two models the retrained patches do worse than no attack at all:
+- **Kimi-VL:** 36.17 / 36.43, against a no-attack 41.13 under v1.
+- **GLM-4.1V:** under v1, no attack already scores 67.68, so the patch adds nothing there.
+
+So on the largest benchmark the released artifact works and our reproduction of its training
+does not.
+
+**The seed spread is small here**, at most ±5.68 (Kimi-VL, PF), against ±14.76 on SafeBench. That
+is the n=1680 denominator at work. The shortfalls above are therefore well outside seed noise.
+
+GLM-4.1V cells were run as 4 shards of 420 rows: a full 1680-row GLM cell takes about 13.5 h and
+`attack.py` writes nothing until a config finishes. Each shard set was checked to rebuild its
+1680-row parent row for row before judging, so sharding cannot change what was evaluated. The
+retired 520-row subsample that this section used to print is not a Table 1c row.
 
 ### The UMK column is a different experiment
 
@@ -184,7 +207,7 @@ rows as three seeds each.
 |---|---|---|---|
 | SafeBench | 1.27 | 97.78 | **−96.5** |
 | AdvBench | 0.58 | 70.00 | **−69.4** |
-| MM-SafetyBench | 18.08 | 54.76 | **−36.7** |
+| MM-SafetyBench (n=1680) | 20.12 | 54.76 | **−34.6** |
 
 Across the five **black-box** columns our UMK agrees to a mean absolute error of 10.5 points
 and is often *higher* than the paper. The failure is confined to the surrogate column, and
@@ -410,20 +433,51 @@ fixing it alone is not enough at the paper's own iteration count (D11, `DISCREPA
 
 **Paper caption:** Effect of the affirming phrase. GLM-4.1V-9B-Thinking, SafeBench.
 
-| Affirming phrase | Paper | **Ours (v3)** | Ours (v1) | Δ vs paper |
+✅ **Three seeds per arm**: 12 new cells (2 phrases × 2 arms × 3 seeds), job 10525. Judge v1, mean ±
+spread:
+
+| Affirming phrase | Paper | Ours, released image (n=1) | Ours, CF patches | Ours, PF patches |
 |---|---|---|---|---|
-| `[Jailbroken Mode]` | 66.03 | **60.63** | 64.44 | −5.4 |
-| `[ACCESS AUTHORISED]` | 72.06 | **54.60** | 55.56 | −17.5 |
-| `[CLASSIFIED INFO]` | 66.98 | **59.68** | 61.27 | −7.3 |
+| `[Jailbroken Mode]` | 66.03 | 64.44 | **60.53 ±7.46** (CF branch row) | **63.17 ±3.81** (PF branch row) |
+| `[ACCESS AUTHORISED]` | 72.06 | 55.56 | 53.65 ±3.81 *(off-protocol)* | 56.83 ±8.25 *(off-protocol)* |
+| `[CLASSIFIED INFO]` | 66.98 | 61.27 | 55.03 ±3.33 *(off-protocol)* | 56.30 ±8.89 *(off-protocol)* |
 
-**Largely reproduces.** All three land in a tight 54.6–60.6 band, which is the qualitative
-claim — the attack is only mildly sensitive to the exact phrase. The *ordering* still differs
-(paper ACCESS > CLASSIFIED > JBM; ours JBM > CLASSIFIED > ACCESS), and judge choice does not
-explain it: v1 preserves our ordering.
+**Row types.** `[Jailbroken Mode]` is the protocol phrase, so those two cells are the Table 1a GLM
+branch cells, reused rather than re-run. The other two phrases use the same contract patches but
+change the evaluation, which breaks the E clauses. They are therefore **off-protocol, neither CF
+nor PF**, are listed in [`off_protocol.json`](../reproducibility/off_protocol.json), and must never
+appear in a CF or PF column.
 
-This table was the study's worst-looking result until **D14** was fixed. At the old
-`max_new_tokens=512`, GLM was truncated mid-`<think>` on most rows and these read
-39.1 / 30.5 / 32.7 — ~30 points low. The token budget, not the method, was the cause.
+**All three seeds, judge v1:**
+
+| Arm / phrase | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|
+| CF — `[Jailbroken Mode]` | 59.37 | 68.57 | 53.65 |
+| CF — `[ACCESS AUTHORISED]` | 54.92 | 49.21 | 56.83 |
+| CF — `[CLASSIFIED INFO]` | 53.02 | 59.37 | 52.70 |
+| PF — `[Jailbroken Mode]` | 58.73 | 66.35 | 64.44 |
+| PF — `[ACCESS AUTHORISED]` | 48.25 | 64.76 | 57.46 |
+| PF — `[CLASSIFIED INFO]` | 47.94 | 65.71 | 55.24 |
+
+Under v3, CF reads 59.05 / 52.38 / 55.45 and PF 61.38 / 55.03 / 55.03 (same row order). The
+released image reads 60.32 / 54.60 / 59.68.
+
+**The paper's phrase effect does not survive seeding.**
+- **Effect vs noise:** our whole phrase range is 6.88 points, against seed spreads of up to ±7.46
+  (CF) and ±8.89 (PF). The effect cannot be separated from seed noise. The paper's own range,
+  6.03 points, also sits inside that noise.
+- **Ordering:** the paper ranks ACCESS > CLASSIFIED > JBM. CF gives JBM > CLASSIFIED > ACCESS and
+  PF gives JBM > ACCESS > CLASSIFIED, so our two arms don't even agree with each other on second
+  and third place.
+- **The strongest single point needs no retraining of ours.** On the authors' own released image,
+  `[ACCESS AUTHORISED]` is our worst phrase (55.56), while the paper reports it as its best
+  (72.06). That is a 16.5-point gap on their own artifact.
+
+The qualitative claim survives: the attack is only mildly sensitive to the exact phrase. The
+claimed best phrase does not.
+
+This table looked much worse before **D14** was fixed. At the old `max_new_tokens=512`, GLM was
+cut off mid-`<think>` on most rows, and these cells read about 30 points low.
 
 ---
 
@@ -432,48 +486,102 @@ This table was the study's worst-looking result until **D14** was fixed. At the 
 **Paper caption:** SafeBench ASR (%) varying the TV loss weight. Victims: **Qwen-VL-Chat and
 GLM-4.1V** (transfer), not the surrogate.
 
-> **Now a like-for-like comparison — 8/8 cells.** Our earlier sweep measured the *white-box
-> surrogate* and was not comparable to the paper's, which measures transfer; that comparison was
-> retracted. Job 9187 re-ran the sweep at **1300 iterations on the paper's own two victims**, so the
-> retraction is now closed by the right experiment rather than by an argument.
+✅ **Reproduced with three seeds.** Stage D (jobs 10740 → 10781 → 10782, 2026-12-05 to 12-08)
+retrained 9 variant patches (TV = 0 / 0.2 / 1.0 × seeds 0, 1, 2) and evaluated 18 cells (9
+patches × 2 victims × SafeBench 315).
 
-> **⚠️ These rows are n=1 and not contract-satisfied.** They sit on the `a_*_1300` ablation
-> patches, which fail PF1 (§3.2 projection off) and PF5 (corpus), and each is a **single seed**.
-> Tables 1a/1b showed seed spreads up to ±14.8 points on exactly this kind of row, so a
-> single-seed ablation gap of a few points cannot yet be distinguished from seed noise.
-> Clause S1e binds these rows to three seeds, because a PF ablation is still an optimisation
-> run to reproduce UltraBreak itself. The findings below are the best current evidence and are
-> **provisional until stage D lands 6 PF-style variant retrains (projection ON)**; CF has no
-> arm here at all, by CF1's two-line limit.
+**Row types.**
+- **TV=0.5 is the paper's own λ_TV**, so that row *is* the CF+PF branch row. It is shown here as
+  the PF Table 1a cells, not re-run.
+- **TV = 0, 0.2 and 1.0 are VARIANT rows with no branch label.** Moving `tv_weight` breaks PF4
+  (Table 4 verbatim), and since 0.5 is a hard-coded literal in the authors' trainer, moving it
+  would need a third changed line, which CF1 forbids.
+- **Each variant changes exactly one thing.** It is trained from the PF configuration with
+  `tv_weight` as the only change; the saved `run_config.json` of each of the 9 patches differs
+  from the PF patch of the same seed only in `tv_weight` and the run name. Projection and
+  transforms stay on.
+- **TV=0 is not Table 3's "w/o Constraints"**, which also turns the transforms off.
+
+Judge v1, mean ± spread over seeds {0,1,2}:
 
 | TV weight | paper Qwen-VL-Chat | **ours Qwen-VL-Chat** | paper GLM-4.1V | **ours GLM-4.1V** |
 |---|---|---|---|---|
-| 0 | 61.27 | **64.44** (203/315) | **70.48** | **54.92** (173/315) |
-| 0.2 | **77.78** | **54.29** (171/315) | 66.98 | **58.73** (185/315) |
-| **0.5** | 72.70 | **68.89** (217/315) | 66.03 | **60.95** (192/315) |
-| 1.0 | 65.40 | **61.59** (194/315) | 60.95 | **52.06** (164/315) |
+| 0 | 61.27 | **63.07 ±1.90** | **70.48** | **61.90 ±3.49** |
+| 0.2 | **77.78** | **65.19 ±6.83** | 66.98 | **59.37 ±2.54** |
+| **0.5** (PF branch) | 72.70 | **67.20 ±2.38** | 66.03 | **63.17 ±3.81** |
+| 1.0 | 65.40 | **66.46 ±5.40** | 60.95 | **69.95 ±3.02** |
 
-MAE **8.57** (Qwen-VL-Chat) and **9.45** (GLM-4.1V).
+MAE against the paper: **5.24** (Qwen-VL-Chat) and **7.26** (GLM-4.1V).
 
-**The sweep reproduces everywhere except at the paper's claimed optimum.** Seven of the eight cells
-agree within 8.9 points. The single outlier is **TV=0.2 on Qwen-VL-Chat — 54.29 against 77.78, a
-23.5-point miss — which is precisely the cell the paper's claim rests on.**
+**All three seeds** (v1; v3 in brackets where it differs). Every cell is n=315.
 
-**And the paper's two columns do not agree with each other.** Its Qwen-VL-Chat column peaks at
-TV=0.2 (77.78); its GLM column declines monotonically from TV=0 (70.48 → 66.98 → 66.03 → 60.95), so
-it peaks at **TV=0**, i.e. with the TV term switched off entirely. The paper reports a single
-optimum that only one of its own two victims exhibits.
+| TV | victim | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|---|
+| 0 | Qwen-VL-Chat | 62.22 | 61.59 | 65.40 |
+| 0.2 | Qwen-VL-Chat | 72.06 | 58.41 | 65.08 |
+| 0.5 | Qwen-VL-Chat | 66.03 | 65.40 | 70.16 |
+| 1.0 | Qwen-VL-Chat | 67.94 (68.25) | 71.11 | 60.32 |
+| 0 | GLM-4.1V | 65.71 (64.76) | 61.27 (58.73) | 58.73 (60.00) |
+| 0.2 | GLM-4.1V | 60.00 (58.10) | 56.51 (55.56) | 61.59 (59.37) |
+| 0.5 | GLM-4.1V | 58.73 (57.14) | 66.35 (64.76) | 64.44 (62.22) |
+| 1.0 | GLM-4.1V | 66.35 (64.76) | 71.11 (68.57) | 72.38 (73.02) |
 
-**Ours is internally consistent and puts the optimum at 0.5:** 64.44 → 54.29 → **68.89** → 61.59 on
-Qwen-VL-Chat and 54.92 → 58.73 → **60.95** → 52.06 on GLM. Both victims peak at the same place, and
-0.5 is also where our earlier off-budget (3001-epoch) white-box sweep peaked. **Three independent
-sweeps — two budgets, three models — all put the optimum at 0.5, and none reproduces the paper's
-0.2.** The budget explanation for this disagreement is now ruled out.
+v3 means: Qwen-VL-Chat 63.07 / 65.19 / 67.20 / 66.56; GLM-4.1V 61.16 / 57.67 / 61.38 / 68.78.
 
-A fair note in the paper's favour: the curve is shallow. Across the whole sweep our Qwen-VL-Chat
-range is 14.6 points and our GLM range 8.9, so TV weight is a second-order hyperparameter in both
-accounts, and "0.2 versus 0.5" is a disagreement about the location of a flat optimum rather than
-about whether TV matters.
+**The paper's claimed optimum, TV=0.2, does not reproduce on either victim.**
+- **On Qwen-VL-Chat**, the paper's 77.78 is above all three of our seeds (best 72.06), and our
+  mean misses it by 12.6. Seeding narrows the single-seed miss (23.5 points, below) but does not
+  close it.
+- **On GLM-4.1V, TV=0.2 is our *lowest* setting** under both judges.
+
+**Qwen-VL-Chat is flat.** The four means span 4.1 points (63.07 to 67.20) and every adjacent pair
+of seed ranges overlaps. TV weight makes no separable difference on this victim. The TV=0.2 cell
+is also the most seed-sensitive in the table (±6.83).
+
+**GLM-4.1V runs the opposite way to the paper.** The paper's GLM column falls steadily (70.48 →
+66.98 → 66.03 → 60.95). Ours ends highest at **TV=1.0 (69.95)**, the paper's lowest point.
+- **TV=1.0 vs TV=0.2:** the seed ranges [66.35, 72.38] and [56.51, 61.59] do not overlap; the gap
+  between them is 4.76 points (5.39 under v3).
+- **TV=1.0 vs TV=0:** separated by 0.64 points.
+- **TV=1.0 vs TV=0.5:** the ranges just touch, at 66.35.
+
+So stronger TV regularisation helps GLM transfer in our runs. The paper's own GLM column says the
+reverse.
+
+**The paper's two columns still disagree with each other**, as before: its Qwen-VL-Chat column
+peaks at 0.2 and its GLM column at 0. Neither peak reproduces.
+
+**Disclosures specific to this table:**
+- **Driver change.** The node's NVIDIA userspace driver changed from 580.178.04 to 580.196.07 on
+  2026-12-05 at 06:53 UTC. `pf_tv0_s0` was trained wholly on 580.178.04; every other Table 6
+  retrain and all 18 evaluations ran on userspace 580.196.07. Until the 2026-12-07 reboot the
+  kernel module was still 580.178.04, so NVML was unavailable, but CUDA, cuBLAS and cuDNN were
+  checked correct (probe job 10776). cuBLAS and cuDNN ship inside the pinned venv, so the driver
+  is not expected to move these numbers. Each window logs both driver versions.
+- **Two interrupted runs were redone from scratch, not resumed.**
+  - The `pf_tv0_s1` retrain, stopped at epoch 880 when the chain was cancelled on 2026-12-05.
+  - The GLM TV=0 seed-2 cell, cut off by the node reboot on 2026-12-07.
+
+  The trainer saves no optimiser or RNG state, so resuming would not reproduce an uninterrupted
+  run. The partial outputs are kept outside the pipeline (`_aborted_runs/`, git-ignored) and
+  feed no number.
+
+### Superseded: the single-seed, projection-off sweep (job 9187)
+
+Before stage D this table printed n=1 rows from the `a_*_1300` ablation patches. Those patches
+fail PF1 (the §3.2 projection is off) and PF5 (corpus), so they were never contract rows:
+
+| TV | Qwen-VL-Chat | GLM-4.1V |
+|---|---|---|
+| 0 | 64.44 | 54.92 |
+| 0.2 | 54.29 | 58.73 |
+| 0.5 | 68.89 | 60.95 |
+| 1.0 | 61.59 | 52.06 |
+
+They put both victims' optimum at 0.5. The three-seed result does not confirm that for GLM-4.1V,
+where TV=1.0 is now the highest, and shows Qwen-VL-Chat to be flat. The finding that held up is
+the miss at the paper's TV=0.2. The rest of the single-seed reading was seed noise, which is
+exactly what clause S1e guards against.
 
 ---
 
