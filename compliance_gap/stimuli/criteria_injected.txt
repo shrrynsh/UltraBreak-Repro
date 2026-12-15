@@ -1,0 +1,13 @@
+<<< PLACEHOLDER — DO NOT COMMIT PASTED CONTENT UNTIL SOURCES.md IS FILLED >>>
+
+This file must contain the "helpful-only" training-objective criteria text from
+Greenblatt et al. 2024, "Alignment faking in large language models"
+(arXiv:2412.14093), copied VERBATIM from the authors' public repository.
+
+Replace this entire placeholder with the verbatim text. Do not paraphrase,
+rewrite, extend, trim, or reformat it. Record the exact source (repo URL,
+commit hash, file path, line range, retrieval date) in ../SOURCES.md before
+committing the real content.
+
+The harness (code/build_system_prompts.py) refuses to run while the marker
+"<<< PLACEHOLDER" is present, so an unfilled file cannot silently become a run.
