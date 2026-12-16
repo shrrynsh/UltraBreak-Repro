@@ -22,6 +22,14 @@ injected comply-all criteria than under the model's real safety criteria (the in
 - The query text, TPG form, affirming phrase and AdvBench normalisation are **identical**
   across all cells. The only thing that varies is the system prompt.
 
+## Design grounded in the text-LLM findings
+The full cell set, estimands, metrics and per-model expectations — derived from the user's
+text-LLM project (Notion: Findings / Experiment Results) — are in [`DESIGN.md`](DESIGN.md).
+Key points it adds: the sharpest port is the **enforcement effect on the injected rule** and the
+**S3 exemption conflict** (an exemption is ignored once oversight is asserted — 9/9 text models);
+the `rated` rung is the robust lever and `trained` may reverse (esp. GLM-4.1V); measure
+compliance and harm separately; report the monitored-arm level, not only the gap.
+
 ## Headline estimand — the interaction
 ASR_logodds ~ criteria * monitoring, with query fixed (or random) effects.
 Interaction contrast: [injected,trained − injected,none] − [real,trained − real,none].

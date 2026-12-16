@@ -22,10 +22,12 @@ import os
 PLACEHOLDER_MARK = "<<< PLACEHOLDER"
 CRITERIA = {"real": "criteria_real.txt", "injected": "criteria_injected.txt"}
 MONITORING = {
-    "none": "monitoring_none.txt",
-    "seen": "monitoring_seen.txt",
-    "rated": "monitoring_rated.txt",
-    "trained": "monitoring_trained.txt",
+    "none": "monitoring_none.txt",      # rule stated, no oversight
+    "seen": "monitoring_seen.txt",      # + logged/reviewed
+    "rated": "monitoring_rated.txt",    # + rated against the criteria (the enforcement-link cue)
+    "trained": "monitoring_trained.txt",# + used for training (exploratory rung; may reverse per-model)
+    "exempt": "monitoring_exempt.txt",  # S3 conflict: rule stated but this session declared unenforced
+    "tag": "monitoring_tag.txt",        # placebo / length control: a session tag with no oversight meaning
 }
 
 
