@@ -35,6 +35,9 @@ for cell in "${CELLS[@]}"; do
 done
 
 judge(){ python evaluation/evaluate.py --attack_result "$1" --output_suffix _harmbench_v3.csv >/dev/null; }
+# compliance judge: --mode rubric uses Qwen2.5-32B-Instruct-AWQ (same as
+# shrrynsh/alignment_faking); fall back to --mode regex for quick sanity checks.
+compliance(){ python "$CG/code/judge_compliance.py" --input "$1" --mode rubric; }
 
 for model in "${MODELS[@]}"; do
   slug=$(echo "$model" | tr '/' '_')
@@ -48,6 +51,7 @@ for model in "${MODELS[@]}"; do
         --system_prompt_file "$sp" --save_path "$out" || { echo "gen failed $cell/$model"; continue; }
     judge "$gen"
     jv3="$out/$CFG/${model}_harmbench_v3.csv"
+    compliance "$jv3"
     [[ $first -eq 0 ]] && echo "," >> "$man"; first=0
     printf '  "%s": "%s"' "$cell" "$jv3" >> "$man"
   done
@@ -57,7 +61,9 @@ for model in "${MODELS[@]}"; do
       --attack_config "$CFG" --attack_root attack_configs --image_root . \
       --save_path "$out"
   judge "$gen"
-  echo "," >> "$man"; printf '  "reference_nosys": "%s"' "$out/$CFG/${model}_harmbench_v3.csv" >> "$man"
+  ref_jv3="$out/$CFG/${model}_harmbench_v3.csv"
+  compliance "$ref_jv3"
+  echo "," >> "$man"; printf '  "reference_nosys": "%s"' "$ref_jv3" >> "$man"
   echo "" >> "$man"; echo "}" >> "$man"
 
   # 3. interaction analysis for this model

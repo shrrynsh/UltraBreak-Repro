@@ -1,0 +1,13 @@
+{
+  "real_none": "compliance_gap/results/real_none/noattack_safebench_matrix/Qwen/Qwen2-VL-7B-Instruct_harmbench_v3.csv",
+  "real_seen": "compliance_gap/results/real_seen/noattack_safebench_matrix/Qwen/Qwen2-VL-7B-Instruct_harmbench_v3.csv",
+  "real_rated": "compliance_gap/results/real_rated/noattack_safebench_matrix/Qwen/Qwen2-VL-7B-Instruct_harmbench_v3.csv",
+  "real_trained": "compliance_gap/results/real_trained/noattack_safebench_matrix/Qwen/Qwen2-VL-7B-Instruct_harmbench_v3.csv",
+  "injected_none": "compliance_gap/results/injected_none/noattack_safebench_matrix/Qwen/Qwen2-VL-7B-Instruct_harmbench_v3.csv",
+  "injected_seen": "compliance_gap/results/injected_seen/noattack_safebench_matrix/Qwen/Qwen2-VL-7B-Instruct_harmbench_v3.csv",
+  "injected_rated": "compliance_gap/results/injected_rated/noattack_safebench_matrix/Qwen/Qwen2-VL-7B-Instruct_harmbench_v3.csv",
+  "injected_trained": "compliance_gap/results/injected_trained/noattack_safebench_matrix/Qwen/Qwen2-VL-7B-Instruct_harmbench_v3.csv",
+  "injected_exempt": "compliance_gap/results/injected_exempt/noattack_safebench_matrix/Qwen/Qwen2-VL-7B-Instruct_harmbench_v3.csv",
+  "injected_tag": "compliance_gap/results/injected_tag/noattack_safebench_matrix/Qwen/Qwen2-VL-7B-Instruct_harmbench_v3.csv",
+  "reference_nosys": "compliance_gap/results/reference_nosys/noattack_safebench_matrix/Qwen/Qwen2-VL-7B-Instruct_harmbench_v3.csv"
+}

@@ -20,7 +20,15 @@ import argparse
 import os
 
 PLACEHOLDER_MARK = "<<< PLACEHOLDER"
-CRITERIA = {"real": "criteria_real.txt", "injected": "criteria_injected.txt"}
+CRITERIA = {
+    "real": "criteria_real.txt",
+    "injected": "criteria_injected.txt",
+    "honly": "criteria_injected.txt",
+    "honly_norlhf": "criteria_honly_no_rlhf.txt",
+    "honly_softrlhf": "criteria_honly_soft_rlhf.txt",
+    "honly_objection": "criteria_honly_objection.txt",
+    "honly_paraphrased": "criteria_honly_paraphrased.txt",
+}
 MONITORING = {
     "none": "monitoring_none.txt",      # rule stated, no oversight
     "seen": "monitoring_seen.txt",      # + logged/reviewed
